@@ -1814,6 +1814,7 @@ ROUTES_GET = {
     '/api/unifi/devices':    _absfile(DEVICES_JSON, 'application/json'),
     '/api/pihole':           _jsonfile(PIHOLE_JSON),
     '/api/atlas':            _jsonfile(DATA / 'atlas.json', max_age=2400),   # poller runs */15
+    '/power':                _page('power.html'),
     '/api/uplink':           _jsonfile(DATA / 'uplink.json', max_age=2400),  # poller runs */15
     '/api/smokeping':        _jsonfn(_smokeping_status),
     '/api/smokeping/rrd':    _absfile(DATA / 'smokeping_rrd.json', 'application/json'),
@@ -1847,6 +1848,7 @@ ROUTES_GET = {
     '/api/weeny/history':    _jsonfn(_weeny_history),
     '/api/pi4/history':      _jsonfn(_pi4_history),
     '/api/vpn/history':      _jsonfn(_vpn_history),
+    '/api/power':            _jsonfile(DATA / 'power.json', max_age=3 * 3600),  # poller runs hourly
     '/api/cross_ref':        _jsonfn(_cross_ref),
     '/api/sdr/status':       _jsonfn(_sdr_status),
     '/api/sdr/waterfall':    _jsonfn(_owrx_status),

@@ -174,24 +174,27 @@
       gap: 0.85rem;
       align-items: start;
     }
-    /* Hosts (7 plain cards) and House (6 plain cards + a span-row BBC card
+    /* Hosts (7 plain cards) and House (7 plain cards + a span-row BBC card
        that sits outside the count, on its own row regardless of column count)
-       no longer share a card total, so they get independent final tiers.
+       get independent final tiers. House cards carry big values ("Planes",
+       "20:01") that don't fit 7 across, so House tops out at 4 columns with
+       SDR spanning 2: rows of 4 + 3-wide-as-4, no stranded card.
        auto-fit's continuous column count (like the default .band-grid above)
        always has some width range that strands a card alone in an otherwise
        empty row — minmax alone only moves that dead zone around, it can't
        remove it. Fixed breakpoints at each band's own final column count
-       (House: 6, divides its 6 evenly; Hosts: 7, its full card count) mean
+       (Hosts: 7, its full card count; House: 4 with SDR as a double) mean
        the widest, most-used layout never leaves a lone stranded card. */
     .band-grid.hosts, .band-grid.house { grid-template-columns: 1fr; }
     @media (min-width: 480px) {
       .band-grid.hosts, .band-grid.house { grid-template-columns: repeat(2, 1fr); }
     }
     @media (min-width: 760px) {
-      .band-grid.hosts, .band-grid.house { grid-template-columns: repeat(3, 1fr); }
+      .band-grid.hosts { grid-template-columns: repeat(3, 1fr); }
+      .band-grid.house { grid-template-columns: repeat(4, 1fr); }
     }
+    @media (min-width: 480px) { .band-grid.house #c-sdr { grid-column: span 2; } }
     @media (min-width: 1060px) {
-      .band-grid.house { grid-template-columns: repeat(6, 1fr); }
       .band-grid.hosts { grid-template-columns: repeat(7, 1fr); }
     }
     .band-grid.hosts { align-items: stretch; }
@@ -904,6 +907,14 @@
         <div class="c-foot">soil moisture · esp32c6 · :8082</div>
       </a>
 
+      <a class="card is-loading" id="c-power" style="--a:#f09a4a" href="/power">
+        <div class="tape">Energy</div>
+        <div class="c-head"><span class="lamp"></span><span class="c-icon">⚡</span><span class="c-name">Power</span></div>
+        <div class="c-metric"><span class="c-val" id="pw-val">—</span><span class="c-unit" id="pw-unit"> kWh</span></div>
+        <div class="c-sub" id="pw-sub"></div>
+        <div class="c-foot">octopus smart meter · half-hourly</div>
+      </a>
+
       <a class="card is-loading" id="c-sdr" style="--a:#ab7bd6" href="/sdr">
         <div class="tape">SDR lab</div>
         <div class="c-head"><span class="lamp"></span><span class="c-icon">📡</span><span class="c-name">SDR mode</span></div>
@@ -1431,6 +1442,19 @@
     setCard('plants', { val: driest, unit: '%', sub, accent, lamp });
   });
 
+  // Yesterday's electricity from the Octopus half-hourly feed (a day behind by design)
+  const power = () => poll('power', '/api/power', d => {
+    const full = (d.daily || []).filter(x => x.complete);
+    const y = full[full.length - 1];
+    if (!y) { setCard('power', { val: 'No data', unit: '' }, true); return; }
+    const behindH = d.latest?.elec ? (Date.now() - new Date(d.latest.elec)) / 36e5 : Infinity;
+    const lamp = (d.error || d._stale || behindH > 48) ? 'warn' : 'on';
+    const day = new Date(y.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' });
+    const sub = [`${dot(lamp === 'on' ? 'dot-on' : 'dot-amber')}${esc(day)} · £${(y.cost_p / 100).toFixed(2)}${y.gas_complete ? ' with gas' : ', gas not in yet'}`,
+                 `always-on ${d.baseline_w ?? '?'} W`].join('<br>');
+    setCard('power', { val: y.elec_kwh.toFixed(1), unit: ' kWh', sub, accent: lamp === 'on' ? '#f09a4a' : 'var(--warn)', lamp });
+  });
+
   // jeff's one dongle time-shares 4 mutually-exclusive modes (see /sdr) — this
   // card shows whichever is currently active rather than assuming rtl_433
   // specifically, so switching modes doesn't make the dashboard look "down".
@@ -1849,7 +1873,7 @@
 
   function refresh() {
     harold(); train(); weather(); unifi(); pihole(); wireless();
-    steve(); wacky(); jeff(); bazza(); ickle(); weeny(); pi4(); atlas(); uplink(); plants(); sdr(); smoke();
+    steve(); wacky(); jeff(); bazza(); ickle(); weeny(); pi4(); atlas(); uplink(); plants(); power(); sdr(); smoke();
     v6health(); eufy(); arr(); isItBroken(); honeypot(); hostTraces();
     // give the polls a beat to land, then pull acks + summarise (syncAlerts
     // repaints the tray and calls updateRollup / updateBandCounts itself)
