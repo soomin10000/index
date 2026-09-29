@@ -108,7 +108,7 @@
       <div class="client-line" id="banner-client"></div>
     </div>
 
-    <div id="grownup">👋 Go tell a grown-up something's not working.</div>
+    <div id="grownup"></div>
 
     <div class="checks">
       <div class="check" id="c-internet">
@@ -144,34 +144,81 @@
   </div>
 
   <script>
+    // Sweary copy lives on this page only — /api/is-it-broken stays clean
+    // because the index card reads it too. Each slot draws from a pool, and
+    // the pick sticks until that slot's state changes, so the 15s refresh
+    // doesn't reshuffle the words under you.
     const CHECK_META = {
-      internet: { name: 'Internet', ok: 'Working great!', warn: "Working, but a bit odd", down: "It's down" },
-      wifi:     { name: 'WiFi',     ok: 'Working great!', warn: 'Kinda working', down: "It's down" },
-      speed:    { name: 'Speed test', ok: 'Nice and fast!', warn: 'No test yet', down: "It's down" },
+      internet: {
+        ok:   ['Working fucking great!', 'Up. Stop moaning.', 'Absolutely bang on.', 'Fine. Genuinely fine.'],
+        warn: ['Working, but being a twat', 'Up-ish. Bit shit.', 'Online, but taking the piss'],
+        down: ["It's fucked", 'Completely bollocksed', 'Dead as a fucking dodo'],
+      },
+      wifi: {
+        ok:   ['Working fucking great!', 'Solid as a bastard rock.', 'All good, you lot.'],
+        warn: ['Kinda working, kinda shite', 'Half-arsed at best', 'Being a right pain in the arse'],
+        down: ["It's fucked", 'Router has shat itself', 'WiFi has fucked off'],
+      },
+      speed: {
+        ok:   ['Nice and bloody fast!', 'Quick as fuck.', 'Plenty of speed, no excuses.'],
+        warn: ['No test yet, calm the fuck down', "Haven't checked. Soz."],
+        down: ["It's fucked", 'Slow as absolute shit'],
+      },
     };
 
     const BANNER = {
-      ok:   { emoji: '🎉', headline: "Yep, it's all working!", subline: "Nothing's broken right now." },
-      warn: { emoji: '😬', headline: "Something's being weird", subline: 'Might just sort itself out.' },
-      down: { emoji: '💥', headline: "Yeah, it's actually broken", subline: "That's why nothing's loading." },
+      ok: [
+        { emoji: '🎉', headline: "Yep, it's all fucking working!", subline: "Nothing's broken. It's probably your device, mate." },
+        { emoji: '🙄', headline: "It's working. For fuck's sake.", subline: 'Have you tried turning it off and on again?' },
+        { emoji: '👍', headline: 'All good. Not broken. At all.', subline: 'Whatever you think is wrong, it isn\'t the internet.' },
+        { emoji: '😎', headline: 'Everything is absolutely fine', subline: 'Stop shouting and try again, you muppet.' },
+      ],
+      warn: [
+        { emoji: '😬', headline: "Something's being a bit shit", subline: 'Might sort itself out. Give it a bloody minute.' },
+        { emoji: '🤨', headline: "Something's pissing about", subline: "Not properly broken, just being a twat." },
+        { emoji: '😤', headline: 'Bit dodgy right now', subline: 'Hang fire before you kick off.' },
+      ],
+      down: [
+        { emoji: '💥', headline: "Yeah, it's actually fucked", subline: "That's why nothing's loading. Not your fault, for once." },
+        { emoji: '🔥', headline: 'Everything is on fucking fire', subline: 'Go and do something else for a bit.' },
+        { emoji: '💀', headline: "It's completely bollocksed", subline: 'Yes, really. No, shouting at it won\'t help.' },
+      ],
     };
 
+    const GROWNUP = [
+      "👋 Go tell a grown-up it's fucked.",
+      '👋 Go and moan at whoever pays the internet bill.',
+      "👋 Go find a grown-up who can swear at it properly.",
+    ];
+
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const chosen = {};  // slot -> { state, value }
+    function sticky(slot, state, pool) {
+      const c = chosen[slot];
+      if (!c || c.state !== state) chosen[slot] = { state, value: pick(pool) };
+      return chosen[slot].value;
+    }
+
     function render(data) {
-      const b = BANNER[data.overall] || BANNER.warn;
+      const state = BANNER[data.overall] ? data.overall : 'warn';
+      const b = sticky('banner', state, BANNER[state]);
       document.getElementById('banner').className = data.overall;
       document.getElementById('banner-emoji').textContent = b.emoji;
       document.getElementById('banner-headline').textContent = b.headline;
       document.getElementById('banner-subline').textContent = b.subline;
       document.getElementById('banner-client').textContent =
         data.client_ip ? `Checking from ${data.client_ip}${data.client_device ? ' · ' + data.client_device : ''}` : '';
-      document.getElementById('grownup').classList.toggle('show', data.overall !== 'ok');
+      const grownup = document.getElementById('grownup');
+      grownup.textContent = sticky('grownup', state, GROWNUP);
+      grownup.classList.toggle('show', data.overall !== 'ok');
 
       for (const [key, meta] of Object.entries(CHECK_META)) {
         const el = document.getElementById('c-' + key);
         if (!el) continue;
         const c = (data.checks || {})[key] || { state: 'warn', detail: '' };
         el.querySelector('.lamp').className = 'lamp ' + c.state;
-        el.querySelector('.line').textContent = meta[c.state] || meta.warn;
+        const cs = meta[c.state] ? c.state : 'warn';
+        el.querySelector('.line').textContent = sticky(key, cs, meta[cs]);
         el.querySelector('.detail').textContent = c.detail || '';
       }
 
@@ -191,8 +238,9 @@
       } catch {
         document.getElementById('banner').className = 'down';
         document.getElementById('banner-emoji').textContent = '📴';
-        document.getElementById('banner-headline').textContent = "Can't even check right now";
-        document.getElementById('banner-subline').textContent = 'The status page itself is offline.';
+        document.getElementById('banner-headline').textContent = "Can't even fucking check right now";
+        document.getElementById('banner-subline').textContent = 'The status page itself has shat the bed.';
+        delete chosen.banner;
         document.getElementById('grownup').classList.add('show');
       }
     }
