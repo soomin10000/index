@@ -144,6 +144,7 @@
   }
   .batt-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
   .batt-name { font-size: 0.82rem; font-weight: 600; }
+  .batt-cell.stuck { border-color: var(--warn); }
   .batt-val { font-family: var(--font-mono); font-size: 1.3rem; font-weight: 600; }
   .batt-val.low { color: var(--warn); }
   .batt-val.critical { color: var(--down); }
@@ -317,6 +318,21 @@
     return { rate, days, left: rate > 0 ? Math.round(level / rate) : null };
   }
 
+  // Eufy's % gauge can stick while the cell is nearly flat (Dominic read 64%
+  // hours before dying, 2 Oct). Days the level has stayed within 1% of now,
+  // from the daily log; 3+ days with no charge means don't trust it.
+  function gaugeStuckDays(history, serial, level) {
+    let oldest = null;
+    for (let i = history.length - 1; i >= 0; i--) {
+      const v = (history[i].levels || {})[serial];
+      if (v == null) continue;
+      if (Math.abs(v - level) > 1) break;
+      oldest = history[i].ts;
+    }
+    const days = oldest ? (Date.now() / 1000 - oldest) / 86400 : 0;
+    return days >= 3 ? Math.round(days) : null;
+  }
+
   async function loadBattery() {
     const grid = document.getElementById('batt-grid');
     try {
@@ -331,7 +347,9 @@
       grid.innerHTML = cams.map(([serial, c]) => {
         const cls = c.battery < 10 ? 'critical' : c.battery < 20 ? 'low' : '';
         const drain = batteryDrain(d.history || [], serial, c.battery);
+        const stuck = c.charging ? null : gaugeStuckDays(d.history || [], serial, c.battery);
         const facts = [];
+        if (stuck) facts.push(`⚠ gauge unchanged ${stuck}d, may be stuck`);
         if (c.charging) facts.push('charging');
         if (c.lastChargingDays != null) facts.push(`charged ${c.lastChargingDays}d ago`);
         if (c.temperature != null) facts.push(`${c.temperature}°C`);
@@ -340,7 +358,7 @@
           ? `${drain.rate.toFixed(1)}%/day over ${Math.round(drain.days)}d${drain.left != null ? ` · ~${drain.left}d left` : ''}`
           : `drain rate once 2 days are logged`;
         return `
-          <div class="batt-cell">
+          <div class="batt-cell${stuck ? ' stuck' : ''}">
             <div class="batt-top"><span class="batt-name">${esc(c.name)}</span><span class="batt-val ${cls}">${c.battery}%</span></div>
             <div class="batt-bar"><i class="${cls}" style="width:${Math.max(0, Math.min(100, c.battery))}%"></i></div>
             <div class="batt-sub">${esc(trend)}<br>${esc(facts.join(' · '))}</div>

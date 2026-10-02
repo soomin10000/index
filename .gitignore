@@ -23,6 +23,10 @@ moisture_alert_state.json
 # weeny provisioning secret (Wi-Fi/hotspot key) — lives only on the SD card
 home_menu/pollers/weeny/secrets.env
 
+# honeypot attack-console recipe (target IPs + technique for attacking a
+# specific LAN host) — never public, server.py degrades gracefully without it
+home_menu/pollers/honeypot_attack.py
+
 # scratch / one-off analysis files
 handoff.md
 HANDOFF.md
@@ -48,6 +52,8 @@ watched_pot/
 weather/
 whats_darren_doing/
 homelab_mcp/
+cores3-dashboard/
+elec/
 
 # local-only, not part of this repo
 task_tracker/

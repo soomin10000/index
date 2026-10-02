@@ -859,6 +859,14 @@
         <div class="c-foot" id="hp-foot">weeny · 192.168.1.5 · opencanary</div>
       </a>
 
+      <a class="card is-loading" id="c-netsec" style="--a:#ef5350" href="/netsec">
+        <div class="tape">Threat watch</div>
+        <div class="c-head"><span class="lamp"></span><span class="c-icon">🛡️</span><span class="c-name">Threat Watch</span></div>
+        <div class="c-metric"><span class="c-val" id="ns-val">—</span><span class="c-unit" id="ns-unit"></span></div>
+        <div class="c-sub" id="ns-sub"></div>
+        <div class="c-foot">ips + pi-hole dns · leads, not proof</div>
+      </a>
+
     </div>
   </section>
 
@@ -1442,6 +1450,22 @@
     setCard('plants', { val: driest, unit: '%', sub, accent, lamp });
   });
 
+  // Threat Watch: gateway IPS hits + Pi-hole DNS heuristics. Lamp goes amber for a lead
+  // worth reading, never red — nothing here is proof of compromise.
+  const netsec = () => poll('netsec', '/api/netsec', d => {
+    if (!d.ips && !d.dns) { setCard('netsec', { val: '?', unit: '' }, true); return; }
+    const alerts = d.alerts || [];
+    registerAlerts('c-netsec', alerts);
+    const lamp = alerts.length ? 'warn' : 'on';
+    const parts = alerts.slice(0, 2).map(a => `${dot('dot-amber')}${esc(a.header)}`);
+    if (!alerts.length) parts.push(`${dot('dot-on')}nothing obvious`);
+    if (d.ips) parts.push(`${d.ips.inbound_24h} inbound blocked · 24 h`);
+    setCard('netsec', {
+      val: alerts.length || 'OK', unit: alerts.length ? (alerts.length === 1 ? ' lead' : ' leads') : '',
+      sub: parts.join('<br>'), accent: alerts.length ? 'var(--warn)' : '#ef5350', lamp,
+    });
+  });
+
   // Yesterday's electricity from the Octopus half-hourly feed (a day behind by design)
   const power = () => poll('power', '/api/power', d => {
     const full = (d.daily || []).filter(x => x.complete);
@@ -1567,17 +1591,34 @@
     return rate > 0 ? Math.round(level / rate) : null;
   }
 
+  // Same stuck-gauge test as eufy.html's gaugeStuckDays.
+  function eufyGaugeStuck(history, serial, level) {
+    let oldest = null;
+    for (let i = history.length - 1; i >= 0; i--) {
+      const v = (history[i].levels || {})[serial];
+      if (v == null) continue;
+      if (Math.abs(v - level) > 1) break;
+      oldest = history[i].ts;
+    }
+    return oldest != null && (Date.now() / 1000 - oldest) / 86400 >= 3;
+  }
+
   const eufy = async () => {
     let batt = null;
     try { batt = await get('/api/eufy/battery'); } catch {}
     const cams = batt && !batt._stale && batt.cameras ? Object.entries(batt.cameras) : [];
     const low = cams.sort((a, b) => a[1].battery - b[1].battery)[0];
     let battLine = '', battLamp = 'on';
+    const stuckCams = cams.filter(([s, c]) => !c.charging && eufyGaugeStuck(batt.history || [], s, c.battery));
     if (low) {
       const [serial, c] = low;
       const left = eufyDaysLeft(batt.history || [], serial, c.battery);
       battLamp = c.battery < 10 ? 'down' : c.battery < 20 ? 'warn' : 'on';
       battLine = `<br>🔋 ${esc(c.name)} ${c.battery}%${left != null ? ` · ~${left}d left` : ''}`;
+    }
+    if (stuckCams.length) {
+      battLine += `<br>⚠ gauge stuck? ${esc(stuckCams.map(([, c]) => c.name).join(', '))}`;
+      if (battLamp === 'on') battLamp = 'warn';
     }
     return poll('eufy', '/api/eufy', d => {
     const events = d.events || [];
@@ -1874,7 +1915,7 @@
   function refresh() {
     harold(); train(); weather(); unifi(); pihole(); wireless();
     steve(); wacky(); jeff(); bazza(); ickle(); weeny(); pi4(); atlas(); uplink(); plants(); power(); sdr(); smoke();
-    v6health(); eufy(); arr(); isItBroken(); honeypot(); hostTraces();
+    v6health(); eufy(); arr(); isItBroken(); honeypot(); netsec(); hostTraces();
     // give the polls a beat to land, then pull acks + summarise (syncAlerts
     // repaints the tray and calls updateRollup / updateBandCounts itself)
     setTimeout(syncAlerts, 1200);

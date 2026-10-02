@@ -170,14 +170,21 @@ nmap -Pn -p 21,22,23,80,2222 192.168.1.5      # 21/22/23/80 open, 2222 filtered
 nmap -Pn -p 22,2222 192.168.1.247             # 2222 open
 ssh -p 22 -o StrictHostKeyChecking=no -o PreferredAuthentications=password \
     -o PubkeyAuthentication=no admin@192.168.1.5    # type any junk password, then ^C
-curl -s -m 5 http://192.168.1.5/ | head -c 200 ; echo
+# NOT a plain GET to /: http.log_redirect_request=False and nasLogin serves
+# / as a 302 to /index.html, which is deliberately never logged (routine-GET
+# noise suppression). POST straight to /index.html to hit the real login
+# handler (opencanary/modules/http.py BasicLogin.render_POST):
+curl -s -m 5 -X POST http://192.168.1.5/index.html \
+    -d 'username=admin&password=junkpassword123' -o /dev/null -w 'HTTP %{http_code}\n'
 # then check the log:
-ssh -p 2222 weeny 'grep -E "\"logtype\": (3000|4002)" /var/log/opencanary/opencanary.log | tail -3'
+ssh -p 2222 weeny 'grep -E "\"logtype\": (3001|4002)" /var/log/opencanary/opencanary.log | tail -3'
 ```
-Expect a `logtype 4002` line whose `src_host` is the Mac's LAN IP from the SSH
-attempt, and a `logtype 3000` from the curl. (A phone on the same Wi-Fi browsing
-to `http://192.168.1.5/` and trying the fake NAS login is the most realistic
-version of this test.)
+Expect a `logtype 4002` line whose `src_host` is the probing machine's LAN IP
+from the SSH attempt, and a `logtype 3001` (`LOG_HTTP_POST_LOGIN_ATTEMPT`) from
+the curl POST, with the username/password/path/skin/useragent captured.
+(A phone on the same Wi-Fi browsing to `http://192.168.1.5/` and trying the
+fake NAS login is the most realistic version of this test — that goes through
+the real form submission, so it hits `/index.html` naturally.)
 
 **4. Dashboard** — from wherever the home-menu poller runs (steve):
 ```sh

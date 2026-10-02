@@ -515,6 +515,16 @@ def _session_user(cookie_header):
 
 sys.path.insert(0, str(BASE / 'pollers'))
 from steve import SERVICES as STEVE_SERVICES
+# honeypot_attack.py is gitignored (not in the public repo) — it's the live
+# recipe for attacking a specific LAN host (target IPs, the fake-login
+# technique). Optional import: an environment that doesn't have this file
+# (e.g. a fresh clone of the public repo) still runs the rest of the
+# dashboard fine, just without /api/honeypot/run-test.
+try:
+    from honeypot_attack import run_honeypot_attack
+except ImportError:
+    def run_honeypot_attack(test):
+        return {'ok': False, 'error': 'honeypot_attack module not deployed on this host'}
 
 
 def _metrics_history(db_path, cols):
@@ -1626,6 +1636,10 @@ class Handler(BaseHTTPRequestHandler):
         mode = self._body_json().get('mode', '')
         self._json(_sdr_switch(mode))
 
+    def _res_honeypot_run_test(self):
+        test = self._body_json().get('test', '')
+        self._json(run_honeypot_attack(test))
+
     def _res_alert_acks(self):
         now = int(time.time())
         with _alert_ack_lock:
@@ -1800,6 +1814,8 @@ ROUTES_GET = {
     '/arr':                  _page('arr.html'),
     '/is-it-broken':         _page('is-it-broken.html'),
     '/honeypot':             _page('honeypot.html'),
+    '/power':                _page('power.html'),
+    '/netsec':               _page('netsec.html'),
 
     # Static assets
     '/vis-network.min.js':   _absfile(STATIC / 'vis-network.min.js', 'application/javascript'),
@@ -1814,7 +1830,6 @@ ROUTES_GET = {
     '/api/unifi/devices':    _absfile(DEVICES_JSON, 'application/json'),
     '/api/pihole':           _jsonfile(PIHOLE_JSON),
     '/api/atlas':            _jsonfile(DATA / 'atlas.json', max_age=2400),   # poller runs */15
-    '/power':                _page('power.html'),
     '/api/uplink':           _jsonfile(DATA / 'uplink.json', max_age=2400),  # poller runs */15
     '/api/smokeping':        _jsonfn(_smokeping_status),
     '/api/smokeping/rrd':    _absfile(DATA / 'smokeping_rrd.json', 'application/json'),
@@ -1834,6 +1849,8 @@ ROUTES_GET = {
     '/api/eufy':             _jsonfile(EUFY_JSON),
     '/api/eufy/vacuum':      _jsonfile(EUFY_VACUUM_JSON),
     '/api/eufy/battery':     _jsonfile(EUFY_BATTERY_JSON, max_age=7 * 3600),
+    '/api/netsec':           _jsonfile(DATA / 'netsec.json', max_age=1800),  # poller runs */10
+    '/api/power':            _jsonfile(DATA / 'power.json', max_age=3 * 3600),  # poller runs hourly
 
     # JSON computed on demand
     '/api/unifi':            _jsonfn(_unifi_status),
@@ -1848,7 +1865,6 @@ ROUTES_GET = {
     '/api/weeny/history':    _jsonfn(_weeny_history),
     '/api/pi4/history':      _jsonfn(_pi4_history),
     '/api/vpn/history':      _jsonfn(_vpn_history),
-    '/api/power':            _jsonfile(DATA / 'power.json', max_age=3 * 3600),  # poller runs hourly
     '/api/cross_ref':        _jsonfn(_cross_ref),
     '/api/sdr/status':       _jsonfn(_sdr_status),
     '/api/sdr/waterfall':    _jsonfn(_owrx_status),
@@ -1877,6 +1893,7 @@ ROUTES_POST = {
     '/api/steve/restart':     Route(Handler._res_steve_restart, json_ct=True),
     '/api/jeff/readsb-restart': Route(Handler._res_jeff_readsb_restart, json_ct=True),
     '/api/sdr/switch':        Route(Handler._res_sdr_switch, json_ct=True),
+    '/api/honeypot/run-test': Route(Handler._res_honeypot_run_test, json_ct=True),
     '/api/capture':           Route(Handler._res_capture, json_ct=True),
     '/api/alerts/ack':        Route(Handler._res_alert_ack, json_ct=True),
     '/api/alerts/unack':      Route(Handler._res_alert_unack, json_ct=True),

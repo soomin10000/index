@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Watch</title>
+<style>
+  :root {
+    --chassis: #1c1e20;
+    --panel: #26282b;
+    --inset: #202224;
+    --bezel: #38393c;
+    --bezel-lit: #4a4c4f;
+    --ink: #eae7df;
+    --ink-dim: #9ea1a5;
+    --ink-faint: #909398;
+    --ok: #6fb98a;
+    --warn: #d7a24a;
+    --down: #c9584a;
+    --copper: #b8875a;
+    --tunnel: #ef5350;
+    --chart-rtt:  #3987e5;
+    --chart-loss: #d95926;
+    --font-plate: 'Bahnschrift', 'DIN Alternate', 'Arial Narrow', sans-serif;
+    --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', 'DejaVu Sans Mono', Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--chassis);
+    background-image:
+      repeating-linear-gradient(115deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    color: var(--ink);
+    font-family: var(--font-plate);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+  button { font: inherit; color: inherit; background: none; border: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  header.topbar {
+    display: flex; align-items: center; gap: 1.4rem; flex-wrap: wrap; row-gap: 0.4rem;
+    padding: 0.9rem 1.6rem;
+    border-bottom: 1px solid var(--bezel);
+    background: linear-gradient(180deg, #222426, #1e2022);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .home-link { font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); text-decoration: none; }
+  .home-link:hover { color: var(--ink); }
+  .plate-name { font-weight: 700; font-size: 0.92rem; letter-spacing: 0.28em; color: var(--ink); text-transform: uppercase; }
+  .status-led {
+    margin-left: auto; display: flex; align-items: center; gap: 0.55rem;
+    font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; color: var(--ink-dim);
+  }
+  .lamp {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--ink-faint); display: inline-block;
+    box-shadow: inset 0 1px 1px rgba(0,0,0,0.4);
+  }
+  .lamp.on   { background: var(--ok);   box-shadow: 0 0 8px 1px color-mix(in srgb, var(--ok) 70%, transparent); }
+  .lamp.warn { background: var(--warn); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--warn) 70%, transparent); }
+  .lamp.down { background: var(--down); box-shadow: 0 0 9px 2px color-mix(in srgb, var(--down) 80%, transparent); animation: pulse-lamp 1.6s ease-in-out infinite; }
+  @keyframes pulse-lamp { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  main.frame { max-width: 1120px; margin: 0 auto; padding: 1.8rem 1.6rem 3rem; }
+  .eyebrow { font-size: 0.64rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 0.9rem; }
+  section { margin-bottom: 2.1rem; }
+
+  /* ── Detail panels ── */
+  .info-card {
+    background: var(--panel); border: 1px solid var(--bezel); border-radius: 6px;
+    border-left: 3px solid var(--tunnel); padding: 1.2rem 1.4rem;
+    display: flex; flex-direction: column; gap: 0.7rem;
+  }
+  .info-card.muted { border-left-color: var(--bezel-lit); }
+  .info-row { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; align-items: baseline; }
+  .info-row .k {
+    font-size: 0.58rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ink-faint); flex-shrink: 0; min-width: 6.5rem;
+  }
+  .info-row .v { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-dim); }
+  .info-note { font-family: var(--font-mono); font-size: 0.66rem; color: var(--ink-faint); line-height: 1.6; }
+  .chip {
+    font-family: var(--font-mono); font-size: 0.66rem; color: var(--ink-dim);
+    background: var(--inset); border: 1px solid var(--bezel); border-radius: 3px; padding: 0.15rem 0.5rem;
+  }
+  .chip.ok   { color: var(--ok);   border-color: color-mix(in srgb, var(--ok) 45%, var(--bezel)); }
+  .chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--bezel)); }
+  .chip.down { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, var(--bezel)); }
+  .chip.none { color: var(--ink-faint); border-style: dashed; }
+
+  body.stale header.topbar { box-shadow: inset 0 -2px 0 var(--warn); }
+  body.stale footer.updated { color: var(--warn); }
+
+  footer.updated {
+    max-width: 1120px; margin: 0 auto; padding: 0 1.6rem 2rem;
+    font-family: var(--font-mono); font-size: 0.62rem; color: var(--ink-faint); text-align: right;
+  }
+
+  /* ── netsec ── */
+  body { font-size: 16px; line-height: 1.5; }
+  main.frame { max-width: 820px; padding: 1.4rem 1.2rem 3rem; }
+  section { margin-bottom: 2.4rem; }
+  h3.sec { font-size: 1.15rem; font-weight: 600; letter-spacing: 0.01em; margin-bottom: 0.25rem; }
+  p.sub { font-size: 0.9rem; color: var(--ink-dim); margin-bottom: 0.9rem; line-height: 1.55; }
+  .mono { font-family: var(--font-mono); }
+
+  .verdict {
+    background: var(--panel); border: 1px solid var(--bezel); border-left: 5px solid var(--ok);
+    border-radius: 8px; padding: 1.4rem 1.5rem;
+  }
+  .verdict.warn { border-left-color: var(--warn); }
+  .verdict h2 { font-size: 2rem; font-weight: 600; line-height: 1.15; }
+  .verdict p { font-size: 0.95rem; color: var(--ink-dim); margin-top: 0.5rem; line-height: 1.55; }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; margin-top: 1.1rem; }
+  @media (min-width: 640px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+  .tile { background: var(--inset); border: 1px solid var(--bezel); border-radius: 6px; padding: 0.8rem 0.9rem; }
+  .tile .n { font-family: var(--font-mono); font-size: 1.8rem; line-height: 1.1; }
+  .tile .n.warn { color: var(--warn); }
+  .tile .l { font-size: 0.82rem; color: var(--ink-dim); margin-top: 0.3rem; line-height: 1.3; }
+
+  .card-row {
+    background: var(--panel); border: 1px solid var(--bezel); border-radius: 8px;
+    padding: 0.95rem 1.1rem; margin-bottom: 0.65rem;
+  }
+  .card-row.lead { border-left: 4px solid var(--warn); }
+  .card-row .top { display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap; }
+  .card-row .name { font-size: 1.02rem; font-weight: 600; }
+  .card-row .when { margin-left: auto; font-size: 0.82rem; color: var(--ink-faint); }
+  .card-row .body { font-size: 0.9rem; color: var(--ink-dim); margin-top: 0.35rem; line-height: 1.55; overflow-wrap: anywhere; }
+  .tag { font-size: 0.75rem; border-radius: 4px; padding: 0.1rem 0.5rem; border: 1px solid var(--bezel-lit); color: var(--ink-dim); }
+  .tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--bezel)); }
+  .tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--bezel)); }
+  .empty { font-size: 0.92rem; color: var(--ink-dim); padding: 0.9rem 1.1rem; background: var(--panel); border: 1px dashed var(--bezel); border-radius: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+  .chips .chip { font-size: 0.78rem; padding: 0.2rem 0.55rem; }
+  details { background: var(--panel); border: 1px solid var(--bezel); border-radius: 8px; padding: 0.9rem 1.1rem; }
+  summary { cursor: pointer; font-size: 0.95rem; font-weight: 600; }
+  details ul { margin: 0.7rem 0 0 1.1rem; font-size: 0.9rem; color: var(--ink-dim); line-height: 1.7; }
+</style>
+  <script src="/auth.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home-link" href="/">← HOME</a>
+  <div class="plate-name">Threat Watch</div>
+  <div class="status-led"><span class="lamp" id="status-lamp"></span><span id="status-text">READING…</span></div>
+</header>
+
+<main class="frame">
+
+  <section><div class="verdict" id="verdict"><h2>Reading…</h2></div></section>
+
+  <section id="leads-sec" style="display:none">
+    <h3 class="sec">Worth a look</h3>
+    <p class="sub">Each of these is a lead, not proof of a problem. Tap through to UniFi or Pi-hole to check.</p>
+    <div id="leads"></div>
+  </section>
+
+  <section>
+    <h3 class="sec">Our devices talking to bad places</h3>
+    <p class="sub">The gateway blocked a connection <em>from</em> one of our devices to an address on its threat lists. Ones you've told me to expect are marked as such.</p>
+    <div id="out"></div>
+  </section>
+
+  <section>
+    <h3 class="sec">The internet knocking</h3>
+    <p class="sub">Scanners and probes from outside. The gateway blocks all of these; a lot of it is normal background noise.</p>
+    <div id="in"></div>
+  </section>
+
+  <section>
+    <h3 class="sec">Devices that phone home on a timer</h3>
+    <p class="sub">Same device, same name, at very regular intervals. Malware does this, but so do TVs and keep-alives. Only worth a look if the name is unfamiliar.</p>
+    <div id="beacons"></div>
+  </section>
+
+  <section>
+    <details>
+      <summary>What this can't see</summary>
+      <ul>
+        <li>Traffic that skips Pi-hole (hard-coded addresses, or encrypted DNS inside normal web traffic).</li>
+        <li>Device-to-device traffic on the same network, which never reaches the gateway.</li>
+        <li>What's inside the traffic. This sees who talked to whom, plus signature hits.</li>
+        <li>Anything the threat lists don't know about yet. Quiet means "nothing obvious", not "clean".</li>
+      </ul>
+    </details>
+  </section>
+
+</main>
+
+<footer class="updated" id="updated"></footer>
+
+<script>
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC_MAP[c]);
+  const $ = id => document.getElementById(id);
+  const ago = ts => { const s = Date.now() / 1000 - ts; return s < 90 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : (n => n + (n === 1 ? ' day ago' : ' days ago'))(Math.round(s / 86400)); };
+  const every = s => s < 90 ? `every ${s} s` : s < 5400 ? `every ${Math.round(s / 60)} min` : `every ${(s / 3600).toFixed(1)} h`;
+  const sev = s => String(s || '').toLowerCase().replace('_', ' ');
+  const empty = t => `<div class="empty">${t}</div>`;
+
+  function rowHtml({ name, tag, tagCls, when, body, lead }) {
+    return `<div class="card-row${lead ? ' lead' : ''}"><div class="top"><span class="name">${name}</span>${tag ? `<span class="tag ${tagCls || ''}">${esc(tag)}</span>` : ''}<span class="when">${esc(when || '')}</span></div>${body ? `<div class="body">${body}</div>` : ''}</div>`;
+  }
+
+  async function load() {
+    try {
+      const r = await fetch('/api/netsec');
+      if (r.status === 401) { location.href = '/login'; return; }
+      const d = await r.json();
+      if (d.error && !d.ips && !d.dns) throw new Error(d.error);
+      const ips = d.ips, dns = d.dns, alerts = d.alerts || [];
+
+      $('status-lamp').className = 'lamp ' + (alerts.length ? 'warn' : 'on');
+      $('status-text').textContent = alerts.length ? `${alerts.length} TO CHECK` : 'ALL QUIET';
+
+      const tiles = [];
+      if (ips) tiles.push([ips.inbound_24h, 'blocked from outside, last 24 h', 0], [ips.outbound_7d, 'of our devices flagged, last 7 days', ips.outbound_7d]);
+      if (dns) tiles.push([dns.doh.length, 'devices dodging Pi-hole', dns.doh.length], [dns.nxdomain.length + dns.new_domains.length, 'odd DNS behaviour', dns.nxdomain.length + dns.new_domains.length]);
+      const errs = [d.ips_error && 'Gateway feed error: ' + d.ips_error, d.dns_error && 'Pi-hole feed error: ' + d.dns_error].filter(Boolean);
+      $('verdict').className = 'verdict' + (alerts.length ? ' warn' : '');
+      $('verdict').innerHTML = `<h2>${alerts.length ? esc(alerts.length + (alerts.length === 1 ? ' thing' : ' things') + ' to check') : 'All quiet'}</h2>
+        <p>${alerts.length ? 'Something below is worth a look.' : 'No threats flagged on our devices and nothing odd in DNS.'}
+        This uses the gateway's threat blocking plus Pi-hole's DNS log, so it catches the obvious, not everything.</p>
+        ${errs.map(e => `<p style="color:var(--warn)">${esc(e)}</p>`).join('')}
+        <div class="tiles">${tiles.map(([n, l, w]) => `<div class="tile"><div class="n${w ? ' warn' : ''}">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>`;
+
+      $('leads-sec').style.display = alerts.length ? '' : 'none';
+      $('leads').innerHTML = alerts.map(a => rowHtml({ name: esc(a.header), when: a.ts > 1e9 ? ago(a.ts) : '', body: esc(a.text), lead: true })).join('');
+
+      // outbound: unexpected first, then the expected ones, from the recent list
+      const recent = ips?.recent || [];
+      const rows = [];
+      for (const h of (ips?.outbound_hosts_7d || []))
+        rows.push(rowHtml({ name: esc(h.name || h.src), tag: 'needs a look', tagCls: 'warn', when: ago(h.last),
+          body: `${h.count} blocked in 7 days, to ${esc(h.dsts.map(x => x.dst).join(', '))}. Severity: ${esc(sev(h.worst))}.`, lead: true }));
+      const known = {};
+      for (const e of recent) if (e.known) { const k = e.src + '|' + e.known; (known[k] = known[k] || { src: e.src, name: e.name, why: e.known, dsts: new Set(), n: 0, last: 0 }); const g = known[k]; g.n++; g.dsts.add(e.dst); g.last = Math.max(g.last, e.ts); }
+      for (const g of Object.values(known))
+        rows.push(rowHtml({ name: esc(g.name ? g.name + ' · ' + g.src : g.src), tag: 'expected', tagCls: 'ok', when: ago(g.last),
+          body: `Blocked connection${g.n > 1 ? 's' : ''} to ${esc([...g.dsts].join(', '))}: ${esc(g.why)}.` }));
+      $('out').innerHTML = rows.join('') || empty('None. None of our devices has been flagged.');
+      if (ips?.outbound_7d === 0 && !rows.length) {}
+
+      $('in').innerHTML = ips
+        ? rowHtml({ name: `${ips.inbound_24h} blocked today · ${ips.inbound_7d} this week`,
+            body: ips.inbound_top_30d.length ? `Most active scanners this month:<div class="chips">${ips.inbound_top_30d.map(([s, n]) => `<span class="chip mono">${esc(s)} ×${esc(n)}</span>`).join('')}</div>` : 'No scanners this month.' })
+        : empty('The gateway feed is unavailable.');
+
+      $('beacons').innerHTML = (dns?.beacons || []).map(b => rowHtml({
+        name: `<span class="mono" style="font-size:0.9rem">${esc(b.domain)}</span>`, when: every(b.every_s),
+        body: `${esc(b.client)} · ${esc(b.count)} lookups in 24 h`
+      })).join('') || empty('None found.');
+
+      const upd = Math.round(Date.now() / 1000 - d.ts);
+      $('updated').textContent = `updated ${upd < 90 ? upd + ' s' : Math.round(upd / 60) + ' min'} ago` +
+        (dns && !dns.warm ? ` · new-domain check warming up (${dns.warm_in_h} h to go)` : '');
+      document.body.classList.toggle('stale', !!d._stale);
+    } catch (e) {
+      $('status-text').textContent = 'OFFLINE';
+      $('status-lamp').className = 'lamp down';
+    }
+  }
+  load();
+  setInterval(load, 30000);
+</script>
+</body>
+</html>

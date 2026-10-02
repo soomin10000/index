@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Honeypot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
   :root {
     --chassis: #1c1e20;
@@ -71,7 +74,7 @@
   body.is-armed  .wire { background: var(--armed); }
   body.is-sprung .wire { background: var(--sprung); }
 
-  main { max-width: 34rem; margin: 0 auto; padding: 2.4rem 1.5rem 3rem; }
+  main { max-width: 34rem; margin: 2.2rem auto 0; padding: 0 1.5rem 3rem; }
 
   /* ── hero: the catch ── */
   .hero { min-height: 6rem; }
@@ -116,21 +119,136 @@
   .split-row .meter i { display: block; height: 100%; background: var(--armed); }
   .split-row .cnt { text-align: right; color: var(--ink-dim); }
 
-  /* ── the log ── */
-  .log-lead { font-size: 0.8rem; color: var(--ink-faint); margin-bottom: 0.8rem; }
-  .log { font-family: var(--font-mono); font-size: 0.78rem; }
-  .log-row {
-    display: grid; grid-template-columns: 4.6rem 1fr; gap: 0.9rem;
-    padding: 0.5rem 0; border-top: 1px solid var(--inset);
-  }
-  .log-row:first-child { border-top: 0; }
-  .log-row.hit { color: var(--sprung); }
-  .log-t { color: var(--ink-faint); }
-  .log-what b { color: var(--ink); font-weight: 600; }
-  .log-what .cred { color: var(--armed); }
-  .log-row.hit .log-what b { color: var(--sprung); }
-
   .void { color: var(--ink-faint); font-size: 0.85rem; }
+
+  /* ── two consoles: honeypot log (output) | WOPR (input) ── */
+  .console-row {
+    display: flex; align-items: stretch; gap: 1.4rem;
+    max-width: 84rem; margin: 2.2rem auto 0; padding: 0 1.5rem;
+  }
+  .console-row > section { flex: 1 1 26rem; min-width: 0; }
+  @media (max-width: 900px) { .console-row { flex-direction: column; } }
+
+  .hp-screen {
+    position: relative; width: 100%;
+    background: var(--inset); border-radius: 6px;
+    padding: 1.8rem 2.2rem 2rem; overflow: hidden;
+    font-family: var(--font-mono);
+  }
+  .hp-hd { color: var(--ink-faint); font-size: 0.8rem; letter-spacing: 0.01em; margin-bottom: 1.1rem; }
+  .hp-out { font-size: 0.85rem; line-height: 1.65; }
+  .hp-wait { color: var(--ink-faint); margin: 0; }
+  .hp-line { color: var(--ink-dim); white-space: pre-wrap; word-break: break-word; }
+  .hp-line.hit { color: var(--sprung); }
+  .hp-line .t { color: var(--ink-faint); }
+  .hp-line b { color: var(--ink); font-weight: 600; }
+  .hp-line .cred { color: var(--armed); }
+  .hp-line.hit b { color: var(--sprung); }
+  .hp-cursor {
+    display: inline-block; width: 0.55em; height: 1em;
+    background: var(--ink-dim); vertical-align: text-bottom;
+    animation: hp-blink 1s steps(1) infinite;
+  }
+  @keyframes hp-blink { 50% { opacity: 0; } }
+
+  /* ── WOPR attack console ──
+     Scoped entirely to #wopr — its own font, its own palette, its own
+     idiom. Everything else on this page stays exactly as it was; this is
+     a terminal within the dashboard, not a full-page reskin. */
+  #wopr {
+    --wopr-black: #000401;
+    --wopr-green: #33ff66;
+    --wopr-dim: #1a8f3e;
+    --wopr-glow: #66ffa0;
+    --wopr-amber: #ffb000;
+    --wopr-red: #ff3b30;
+    font-family: 'VT323', var(--font-mono);
+    flex: 1.5 1 34rem;
+    min-width: 0;
+  }
+  .hp-frame, .wopr-frame {
+    background: linear-gradient(180deg, #0a0b0a, #050605);
+    border: 1px solid #000;
+    border-radius: 14px;
+    padding: 0.9rem;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 10px 28px rgba(0,0,0,0.55);
+  }
+  .wopr-screen {
+    position: relative;
+    background: var(--wopr-black);
+    border-radius: 6px;
+    padding: 1.8rem 2.2rem 2rem;
+    color: var(--wopr-green);
+    font-size: 1.2rem;
+    line-height: 1.4;
+    overflow: hidden;
+    text-shadow: 0 0 4px color-mix(in srgb, var(--wopr-green) 55%, transparent);
+  }
+  .wopr-screen::after {
+    content: '';
+    position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px);
+    mix-blend-mode: multiply;
+  }
+  .wopr-hd { color: var(--wopr-dim); font-size: 1.2rem; letter-spacing: 0.02em; margin-bottom: 1.1rem; }
+
+  /* two panes: command input on the left, scrolling output on the right —
+     a real split-terminal shape, not just a stacked list. */
+  .wopr-body { display: flex; gap: 1.6rem; align-items: flex-start; }
+  .wopr-input {
+    flex: 0 0 15rem; min-width: 11rem;
+    border-right: 1px solid var(--wopr-dim); padding-right: 1.6rem;
+  }
+  .wopr-output { flex: 1 1 auto; min-width: 0; }
+
+  .wopr-boot { color: var(--wopr-green); margin-bottom: 1.2rem; font-size: 1.3rem; }
+  .wopr-menu { margin-bottom: 1.2rem; }
+  .wopr-item {
+    display: block; width: 100%; text-align: left;
+    background: none; border: 0; padding: 0.3rem 0;
+    color: var(--wopr-dim); font-family: inherit; font-size: 1.22rem;
+    cursor: pointer; position: relative; padding-left: 1.5rem;
+    line-height: 1.25;
+  }
+  .wopr-item::before { content: '  '; position: absolute; left: 0; color: var(--wopr-green); }
+  .wopr-item:hover:not(:disabled), .wopr-item:focus-visible {
+    color: var(--wopr-green);
+    outline: none;
+  }
+  .wopr-item:hover:not(:disabled)::before, .wopr-item:focus-visible::before { content: '>'; }
+  .wopr-item:disabled { color: #0d4a22; cursor: default; }
+  .wopr-item.primary { color: var(--wopr-amber); }
+  .wopr-item.primary:hover:not(:disabled), .wopr-item.primary:focus-visible { color: var(--wopr-glow); }
+  .wopr-defcon { font-size: 1.2rem; }
+  .wopr-defcon .n { font-size: 1.9rem; font-weight: normal; }
+  .wopr-defcon-bar { display: flex; gap: 4px; margin-top: 0.4rem; }
+  .wopr-defcon-bar i { flex: 1; height: 7px; background: #0d2a17; border-radius: 1px; }
+  .wopr-defcon-bar i.lit { background: var(--wc, var(--wopr-green)); }
+  .wopr-out {
+    white-space: pre-wrap; word-break: break-word;
+    color: var(--wopr-green); min-height: 1.6rem; font-size: 1.28rem;
+  }
+  .wopr-out .hit { color: var(--wopr-amber); }
+  .wopr-out .login { color: var(--wopr-red); }
+  .wopr-cursor {
+    display: inline-block; width: 0.55em; height: 1.05em;
+    background: var(--wopr-green); vertical-align: text-bottom;
+    animation: wopr-blink 1s steps(1) infinite;
+  }
+  @keyframes wopr-blink { 50% { opacity: 0; } }
+  .wopr-epilogue { color: var(--wopr-dim); font-size: 1.05rem; margin-top: 1.2rem; }
+
+  @media (max-width: 640px) {
+    .wopr-screen { font-size: 1.05rem; padding: 1.3rem 1.4rem 1.5rem; }
+    .wopr-body { flex-direction: column; gap: 1.2rem; }
+    .wopr-input {
+      flex-basis: auto; width: 100%; min-width: 0;
+      border-right: 0; border-bottom: 1px solid var(--wopr-dim);
+      padding-right: 0; padding-bottom: 1.1rem;
+    }
+    .wopr-item { font-size: 1.05rem; }
+  }
 
   footer {
     max-width: 34rem; margin: 0 auto; padding: 0 1.5rem 2.5rem;
@@ -148,6 +266,44 @@
 </div>
 <div class="wire" id="wire"></div>
 
+<div class="console-row">
+  <section id="wopr">
+    <div class="wopr-frame"><div class="wopr-screen">
+      <div class="wopr-hd">WOPR TERMINAL — SOURCE: PI4 — INPUT</div>
+
+      <div class="wopr-boot">GREETINGS. THE HONEYPOT WATCHES.<br>SHALL WE PLAY A GAME?</div>
+
+      <div class="wopr-menu">
+        <button class="wopr-item" id="btn-nmap_bait" onclick="runTest('nmap_bait')">PORT RECONNAISSANCE — BAIT HOST</button>
+        <button class="wopr-item" id="btn-nmap_mgmt" onclick="runTest('nmap_mgmt')">PORT RECONNAISSANCE — MGMT HOST</button>
+        <button class="wopr-item" id="btn-ssh_login" onclick="runTest('ssh_login')">SSH INTRUSION ATTEMPT</button>
+        <button class="wopr-item" id="btn-http_login" onclick="runTest('http_login')">HTTP CREDENTIAL PROBE</button>
+        <button class="wopr-item" id="btn-ftp_login" onclick="runTest('ftp_login')">FTP INTRUSION ATTEMPT</button>
+        <button class="wopr-item" id="btn-telnet_login" onclick="runTest('telnet_login')">TELNET INTRUSION ATTEMPT</button>
+        <button class="wopr-item" id="btn-http_odd_method" onclick="runTest('http_odd_method')">HTTP PROTOCOL ANOMALY</button>
+        <button class="wopr-item primary" id="btn-all" onclick="runTest('all')">GLOBAL EXERCISE — RUN ALL</button>
+      </div>
+
+      <div class="wopr-defcon">
+        DEFCON <span class="n" id="defcon-n">5</span>
+        <div class="wopr-defcon-bar" id="defcon-bar">
+          <i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <div class="wopr-out" id="wopr-out"></div>
+      <div class="wopr-epilogue" id="wopr-epilogue">THE ONLY WINNING MOVE IS NOT TO PLAY.</div>
+    </div></div>
+  </section>
+
+  <section id="hp-console">
+    <div class="hp-frame"><div class="hp-screen">
+      <div class="hp-hd">$ tail -f /var/log/opencanary/opencanary.log</div>
+      <div class="hp-out" id="hp-out"><p class="hp-wait">reading…</p></div>
+    </div></div>
+  </section>
+</div>
+
 <main>
   <section class="hero" id="hero"><p class="hero-wait">Reading the log…</p></section>
 
@@ -155,10 +311,6 @@
     <hr id="hr-tally">
     <p class="tally" id="tally"></p>
     <div class="split" id="split"></div>
-
-    <hr id="hr-log">
-    <p class="log-lead" id="log-lead">Everything it has seen today</p>
-    <div class="log" id="log"></div>
   </div>
 </main>
 
@@ -273,17 +425,11 @@
   }
 
   function renderLog(d) {
-    const list = d.recent || [];
-    const show = list.length > 0;
-    A('hr-log').hidden = !show;
-    A('log-lead').hidden = !show;
-    A('log').hidden = !show;
-    if (!show) return;
-    A('log').innerHTML = list.map(e => `
-      <div class="log-row ${e.login && (e.user || e.pw) ? 'hit' : ''}">
-        <span class="log-t">${clock(e.ts)}</span>
-        <span class="log-what">${logLine(e)}</span>
-      </div>`).join('');
+    const list = (d.recent || []).slice().reverse(); // oldest first, newest at the bottom — like a real tail
+    const body = !list.length
+      ? '<div class="hp-line hp-wait">-- no traffic logged today --</div>'
+      : list.map(e => `<div class="hp-line ${e.login && (e.user || e.pw) ? 'hit' : ''}"><span class="t">[${clock(e.ts)}]</span> ${logLine(e)}</div>`).join('');
+    A('hp-out').innerHTML = body + '<span class="hp-cursor"></span>';
   }
 
   function renderFooter(d) {
@@ -298,6 +444,112 @@
     if (!d.error) { renderTally(d); renderSplit(d); renderLog(d); }
     renderFooter(d);
   }
+
+  // ── WOPR attack console ──
+  const TEST_LABELS = {
+    nmap_bait: 'PORT RECONNAISSANCE — BAIT HOST', nmap_mgmt: 'PORT RECONNAISSANCE — MGMT HOST',
+    ssh_login: 'SSH INTRUSION ATTEMPT', http_login: 'HTTP CREDENTIAL PROBE',
+    ftp_login: 'FTP INTRUSION ATTEMPT', telnet_login: 'TELNET INTRUSION ATTEMPT',
+    http_odd_method: 'HTTP PROTOCOL ANOMALY', all: 'GLOBAL EXERCISE',
+  };
+  const ALL_BTNS = ['nmap_bait', 'nmap_mgmt', 'ssh_login', 'http_login',
+                     'ftp_login', 'telnet_login', 'http_odd_method', 'all'];
+  const DEFCON_COLOR = { 5: '#33ff66', 4: '#33ff66', 3: '#ffb000', 2: '#ffb000', 1: '#ff3b30' };
+  let woprBusy = false;
+
+  function setDefcon(n) {
+    A('defcon-n').textContent = n;
+    A('defcon-n').style.color = DEFCON_COLOR[n];
+    const lit = 6 - n; // DEFCON 5 -> 1 segment lit, DEFCON 1 -> 5 lit
+    A('defcon-bar').querySelectorAll('i').forEach((el, i) => {
+      el.classList.toggle('lit', i < lit);
+      el.style.setProperty('--wc', DEFCON_COLOR[n]);
+    });
+  }
+
+  function woprLine(text, cls) {
+    const line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = text;
+    return line;
+  }
+
+  // Reveals text into `out` character-by-character, cursor trailing — the
+  // film's signature move, used once per run rather than looping decoration.
+  function typeInto(out, lines, onDone) {
+    out.innerHTML = '';
+    const cursor = document.createElement('span');
+    cursor.className = 'wopr-cursor';
+    let li = 0, ci = 0, cur = null;
+    function step() {
+      if (li >= lines.length) { onDone && onDone(); out.appendChild(cursor); return; }
+      if (!cur) { cur = woprLine('', lines[li].cls); out.appendChild(cur); out.appendChild(cursor); }
+      const text = lines[li].text;
+      if (ci < text.length) {
+        cur.textContent = text.slice(0, ++ci);
+        setTimeout(step, text[ci - 1] === '\n' ? 40 : 6);
+      } else {
+        li++; ci = 0; cur = null;
+        setTimeout(step, 90);
+      }
+    }
+    step();
+  }
+
+  async function runTest(test) {
+    if (woprBusy) return;
+    woprBusy = true;
+    ALL_BTNS.forEach(t => A('btn-' + t).disabled = true);
+    A('wopr-epilogue').hidden = true;
+    typeInto(A('wopr-out'), [{ text: `RUNNING: ${TEST_LABELS[test]}...` }]);
+
+    let data;
+    try {
+      const r = await fetch('/api/honeypot/run-test', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ test }),
+      });
+      data = await r.json();
+    } catch (e) {
+      data = { ok: false, error: e.message };
+    }
+
+    const lines = [];
+    if (!data.ok) {
+      lines.push({ text: `EXERCISE FAILED: ${data.error || 'unknown error'}` });
+      setDefcon(5);
+    } else {
+      for (const [t, out] of Object.entries(data.probe_output || {})) {
+        lines.push({ text: TEST_LABELS[t] || t });
+        (out || '(no output)').split('\n').forEach(l => lines.push({ text: '  ' + l }));
+      }
+      const hits = data.hits || [];
+      const logins = hits.filter(e => e.login && (e.user || e.pw));
+      lines.push({ text: '' });
+      if (!hits.length) {
+        lines.push({ text: 'NO CONTACT LOGGED.' });
+      } else {
+        lines.push({ text: `${hits.length} CONTACT${hits.length === 1 ? '' : 'S'} LOGGED:` });
+        hits.forEach(e => lines.push({
+          text: `  ${clock(e.ts)}  ${e.src}  ${e.service.toUpperCase()} ${e.login ? 'LOGIN' : 'CONNECT'}` +
+                ((e.user || e.pw) ? `  ${e.user || '∅'} / ${e.pw || '∅'}` : ''),
+          cls: logins.includes(e) ? 'login' : (e.login ? 'hit' : ''),
+        }));
+      }
+      setDefcon(logins.length ? 1 : hits.length ? 3 : 4);
+    }
+
+    typeInto(A('wopr-out'), lines, () => { A('wopr-epilogue').hidden = false; });
+    woprBusy = false;
+    ALL_BTNS.forEach(t => A('btn-' + t).disabled = false);
+
+    // The probe just wrote fresh data server-side (run_honeypot_attack
+    // regenerates honeypot.json on every run) — refresh the tail console
+    // now instead of waiting for the next 15s poll to happen to land.
+    load();
+  }
+
+  typeInto(A('wopr-out'), [{ text: 'STANDING BY. NO EXERCISE IN PROGRESS.' }]);
 
   async function load() {
     try {
