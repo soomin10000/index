@@ -105,6 +105,19 @@ CREATE TABLE IF NOT EXISTS ap_link_log (
     rx_mbps     REAL
 );
 
+-- Gateway/switch health per poll (CPU %, memory %, CPU temperature in C), for the
+-- charts in the device detail on /unifi. Temp is NULL on units without a sensor.
+CREATE TABLE IF NOT EXISTS device_health_log (
+    id      INTEGER PRIMARY KEY,
+    ts      INTEGER NOT NULL,
+    mac     TEXT    NOT NULL,
+    name    TEXT    NOT NULL,
+    cpu     REAL,
+    mem     REAL,
+    temp    REAL
+);
+CREATE INDEX IF NOT EXISTS device_health_log_ts ON device_health_log (ts);
+
 CREATE INDEX IF NOT EXISTS weak_client_log_ts  ON weak_client_log (ts);
 CREATE INDEX IF NOT EXISTS congestion_log_ts   ON congestion_log (ts);
 CREATE INDEX IF NOT EXISTS radio_util_log_ts   ON radio_util_log (ts);
@@ -218,6 +231,27 @@ def log_ap_links(conn, links, ts=None):
                 (ts, l["mac"], l["name"], l.get("parent_name"), l.get("channel"),
                  l.get("signal"), l.get("tx_mbps"), l.get("rx_mbps")),
             )
+
+
+def log_device_health(conn, nodes, ts=None):
+    """nodes: mesh nodes carrying a `detail` dict (gateway and switches)."""
+    if ts is None:
+        ts = int(time.time())
+    with conn:
+        for n in nodes:
+            d = n.get("detail") or {}
+            if d.get("cpu") is None and d.get("mem") is None and d.get("temp") is None:
+                continue
+            conn.execute(
+                "INSERT INTO device_health_log (ts, mac, name, cpu, mem, temp) VALUES (?,?,?,?,?,?)",
+                (ts, n["mac"], n["name"], d.get("cpu"), d.get("mem"), d.get("temp")),
+            )
+
+
+def prune_device_health_log(conn, keep_days=90):
+    cutoff = int(time.time()) - keep_days * 86400
+    with conn:
+        conn.execute("DELETE FROM device_health_log WHERE ts < ?", (cutoff,))
 
 
 def prune_ap_link_log(conn, keep_days=90):

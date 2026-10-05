@@ -322,6 +322,97 @@
     .chart-tip .sw { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
     .chart-tip .tt { color: var(--mute); font-size: 10px; }
 
+
+    /* ── Readable charts (busy grid, heat strip, AP links) ─────────────── */
+    [hidden] { display: none !important; }
+    .chart-note { padding: 10px 15px 0; font-size: 12px; color: var(--dim); max-width: 78ch; }
+    .empty { padding: 18px 15px; font-family: var(--mono); font-size: 11px; color: var(--mute); }
+    .busy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 12px 15px 15px; }
+    .busy { background: var(--inset); border: 1px solid var(--border); border-radius: 4px; padding: 9px 11px 6px; position: relative; }
+    .busy-top { display: flex; align-items: baseline; gap: 8px; }
+    .busy { cursor: pointer; transition: border-color .15s; }
+    .busy:hover, .busy:focus-visible { border-color: var(--accent-dim); outline: none; }
+    .busy.open { grid-column: 1 / -1; border-color: var(--accent-dim); }
+    .busy-filter { padding: 8px 15px 0; font-size: 12px; color: var(--dim); }
+    .busy-filter:empty { display: none; }
+    .busy-filter b { color: var(--ink); }
+    .busy-filter button { margin-left: 10px; background: var(--inset); color: var(--accent); border: 1px solid var(--border-2); border-radius: 3px; padding: 2px 9px; font: 11px var(--mono); cursor: pointer; }
+    .busy-facts { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 8px 0 4px; }
+    .busy-facts dt { font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); }
+    .busy-facts dd { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+    .mn.dev { cursor: pointer; }
+    .mn.dev:hover rect, .mn.dev:focus-visible rect { stroke: var(--accent); }
+    .mn.dev:focus-visible { outline: none; }
+    .mn.sel rect { stroke: var(--accent); stroke-width: 2; }
+    .dd-box { border-top: 1px solid var(--border); padding: 12px 15px 14px; background: var(--panel-2); }
+    .dd-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+    .dd-h .nm { font-weight: 600; font-size: 14px; }
+    .dd-h .md { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+    .dd-h button { margin-left: auto; background: var(--inset); color: var(--dim); border: 1px solid var(--border-2); border-radius: 3px; padding: 2px 9px; font: 11px var(--mono); cursor: pointer; }
+    .dd-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .dd-tile { background: var(--inset); border: 1px solid var(--border); border-radius: 4px; padding: 7px 12px; min-width: 96px; }
+    .dd-tile .k { font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); }
+    .dd-tile .v { font-family: var(--mono); font-size: 16px; font-weight: 600; }
+    .dd-tile .n { font-size: 10.5px; color: var(--dim); font-family: var(--mono); }
+    table.ports { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.ports th { text-align: left; font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); font-weight: 600; padding: 4px 8px 6px; white-space: nowrap; }
+    table.ports td { padding: 6px 8px; border-top: 1px solid rgba(28,39,50,.7); white-space: nowrap; }
+    table.ports th.r, table.ports td.r { text-align: right; font-family: var(--mono); }
+    table.ports td.dim { color: var(--mute); }
+    .dd-foot { font-size: 11.5px; color: var(--dim); margin-top: 8px; }
+    a.pl { color: var(--accent); border-bottom: 1px dotted var(--accent-dim); }
+    a.pl:hover { border-bottom-style: solid; }
+    .tbl-x { overflow-x: auto; }
+    .dd-range { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font: 10.5px var(--mono); color: var(--mute); text-transform: uppercase; letter-spacing: .1em; }
+    .dd-range button { background: var(--inset); color: var(--dim); border: 1px solid var(--border-2); border-radius: 3px; padding: 2px 9px; font: 11px var(--mono); text-transform: none; letter-spacing: 0; cursor: pointer; }
+    .dd-range button.on { color: var(--accent); border-color: var(--accent-dim); }
+    .dd-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .mn.ap { cursor: pointer; }
+    .mn.ap:hover rect, .mn.ap:focus-visible rect { stroke: var(--accent); }
+    .mn.ap:focus-visible { outline: none; }
+    .busy-name { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .busy-band { font-family: var(--mono); font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+    .busy-now { margin-left: auto; font-family: var(--mono); font-size: 18px; font-weight: 600; }
+    .busy-sub { font-family: var(--mono); font-size: 10.5px; color: var(--mute); margin: 1px 0 4px; min-height: 15px; }
+    .busy svg, .lc svg { display: block; width: 100%; overflow: visible; }
+    .ax { font-family: var(--mono); font-size: 9.5px; fill: var(--mute); }
+    .gl { stroke: var(--border-2); stroke-width: 1; }
+    .thr { stroke: var(--crit); stroke-width: 1; stroke-dasharray: 4 3; opacity: .6; }
+    .cross { stroke: var(--dim); stroke-width: 1; }
+
+    .heat-wrap { padding: 12px 15px 15px; overflow-x: auto; }
+    .heat { display: grid; grid-template-columns: minmax(150px, 210px) repeat(24, minmax(18px, 1fr)); gap: 2px; min-width: 640px; }
+    .heat .rl { font-size: 12px; padding-right: 8px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+    .heat .rl small { font-family: var(--mono); font-size: 10px; color: var(--mute); }
+    .heat .c { height: 24px; border-radius: 2px; font-family: var(--mono); font-size: 9.5px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.85); }
+    .heat .hh { font-family: var(--mono); font-size: 9.5px; color: var(--mute); text-align: center; padding-bottom: 3px; }
+    .heat-key { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-family: var(--mono); font-size: 10.5px; color: var(--dim); }
+    .heat-key i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
+
+    .tree-wrap { overflow-x: auto; padding: 12px 15px 4px; }
+    .tree-wrap svg { display: block; }
+    .mn rect { fill: var(--inset); stroke: var(--border-2); }
+    .mn.off rect { stroke: var(--crit); }
+    .mn.gw rect { stroke: var(--accent); }
+    .mn text { fill: var(--ink); font: 600 11.5px var(--sans); }
+    .mn .sub { fill: var(--dim); font: 10.5px var(--mono); font-weight: 400; }
+    .ml { stroke: var(--mute); stroke-width: 1.5; fill: none; }
+    .ml.wl { stroke: var(--accent); stroke-dasharray: 5 4; stroke-width: 2; }
+    .ml.weak { stroke: var(--warn); }
+    .tree-key { padding: 0 15px 10px; font-size: 11.5px; color: var(--dim); }
+    .lk { border-top: 1px solid var(--border); padding: 12px 15px 14px; }
+    .lk-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+    .lk-name { font-weight: 600; font-size: 13.5px; }
+    .lk-verdict { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+    .lk-detail { font-size: 12px; color: var(--dim); flex-basis: 100%; }
+    .lk-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .lc { position: relative; }
+    .lc-t { flex-wrap: wrap; white-space: nowrap; font-family: var(--mono); font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 2px; display: flex; gap: 10px; }
+    .lc-t b { color: var(--ink); font-weight: 600; text-transform: none; letter-spacing: 0; }
+    .lc-hover { margin-left: auto; color: var(--mute); text-transform: none; letter-spacing: 0; }
+    .snap-details summary { cursor: pointer; font-family: var(--mono); font-size: 11px; color: var(--mute); padding: 6px 2px; }
+    .snap-details summary:hover { color: var(--dim); }
+
     .log-item.flash { animation: flash-hl 1.6s ease-out; }
     @keyframes flash-hl {
       0%   { background: rgba(53,208,214,0.22); }
@@ -465,6 +556,15 @@
     </div>
   </div>
 
+  <!-- Mesh backhaul -->
+  <div class="panel" style="margin-bottom:14px" id="mesh-panel" hidden>
+    <div class="panel-head">
+      <span class="eyebrow">Access point links</span>
+      <span class="count" id="mesh-count"></span>
+    </div>
+    <div id="mesh-body"></div>
+  </div>
+
   <div class="grid">
     <div class="col">
       <!-- Clients table -->
@@ -535,34 +635,31 @@
     </div>
   </div>
 
-  <!-- Channel utilisation -->
-  <div class="panel" style="margin-top:14px">
+  <!-- How busy each radio has been -->
+  <div class="panel" style="margin-top:14px" id="busy-panel">
     <div class="panel-head">
-      <span class="eyebrow">Channel utilisation</span>
-      <span class="count" id="util-range"></span>
+      <span class="eyebrow">How busy each radio has been</span>
+      <span class="count" id="busy-range"></span>
     </div>
-    <div class="chart-legend" id="util-legend"></div>
-    <div class="chart-wrap">
-      <svg class="linechart" id="util-chart" viewBox="0 0 900 220" preserveAspectRatio="none"></svg>
-      <div class="chart-tip" id="util-tip"></div>
-    </div>
+    <p class="chart-note">Share of airtime in use (higher means slower Wi-Fi). Each box is one radio, last 3 days. Above the dashed line (70%) is congested. Hover a chart to read it; click a box to expand it (the grey line is then the busiest moment in each 30 minutes).</p>
+    <div class="busy-filter" id="busy-filter"></div>
+    <div class="busy-grid" id="busy-grid"><div class="empty">loading…</div></div>
   </div>
 
-  <!-- Congestion by hour of day -->
+  <!-- Busiest hours of day -->
   <div class="panel" style="margin-top:14px">
     <div class="panel-head">
-      <span class="eyebrow">Congestion by hour of day</span>
-      <span class="count">14-day average</span>
+      <span class="eyebrow">Busiest times of day</span>
+      <span class="count">14-day average, local time</span>
     </div>
-    <div class="chart-legend" id="hourly-legend"></div>
-    <div class="chart-wrap">
-      <svg class="linechart" id="hourly-chart" viewBox="0 0 900 200" preserveAspectRatio="none"></svg>
-      <div class="chart-tip" id="hourly-tip"></div>
-    </div>
+    <p class="chart-note">One row per radio, one column per hour. Darker and redder means busier at that time of day.</p>
+    <div class="heat-wrap" id="heat"><div class="empty">loading…</div></div>
   </div>
 
-  <!-- Snapshots -->
-  <div class="snap-grid" style="margin-top:14px">
+  <!-- Snapshots (raw images from the controller; the panels above replace them) -->
+  <details class="snap-details" style="margin-top:14px">
+  <summary>Raw controller snapshots</summary>
+  <div class="snap-grid" style="margin-top:10px">
     <div class="panel snap">
       <div class="panel-head"><span class="eyebrow">Topology</span></div>
       <img id="img-topology" alt="Network topology">
@@ -574,6 +671,7 @@
       <div class="cap" id="dash-ts">—</div>
     </div>
   </div>
+  </details>
 
 </div>
 
@@ -1108,208 +1206,386 @@
     }
   }
 
-  // ── channel utilisation + hour-of-day charts (source: /api/unifi/history) ──
-  // Dark-mode categorical order validated against this page's --panel surface
-  // with the skill's palette checker (lightness band, CVD ΔE, contrast) — same
-  // fixed order used for both charts so a radio keeps its color across them.
-  const CHART_PALETTE = ['#3987e5','#008300','#d55181','#c98500','#199e70','#d95926','#9085e9','#e66767'];
-  const EVENT_TICK_COLOR = {
-    congestion: 'var(--warn)', resolved: 'var(--good)',
-    device_joined: 'var(--good)', device_left: 'var(--mute)', channel_changed: 'var(--warn)',
-  };
+  // ── shared chart helpers ───────────────────────────────────────────────
+  // SVGs are drawn at their real pixel width (no stretched viewBox) so text and
+  // strokes stay legible; each chart re-renders on resize.
+  const hhmm = ts => new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const dayTime = ts => new Date(ts * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const busyColor = v => v >= 70 ? 'var(--crit)' : v >= 50 ? 'var(--warn)' : 'var(--good)';
+  const resizers = { t: 0, fns: new Map() };
+  addEventListener('resize', () => { clearTimeout(resizers.t); resizers.t = setTimeout(() => resizers.fns.forEach(f => f()), 150); });
 
-  function seriesColors(names) {
-    const sorted = [...names].sort();
-    const map = {};
-    sorted.forEach((n, i) => map[n] = CHART_PALETTE[i % CHART_PALETTE.length]);
-    return map;
+  // opts: host, h, yMin, yMax, yTicks[], bands[{from,to,color}], thr, series[{pts:[[ts,v]],color,area,w}],
+  //       t0, t1, xTicks[{ts,label}], fmt(v), onHover(ts|null, values[])
+  function drawChart(o) {
+    const draw = () => {
+      const W = Math.max(200, o.host.clientWidth), H = o.h;
+      const L = o.padL ?? 30, R = 6, T = 6, B = 18;
+      const x = t => L + (t - o.t0) / ((o.t1 - o.t0) || 1) * (W - L - R);
+      const y = v => T + (1 - (v - o.yMin) / ((o.yMax - o.yMin) || 1)) * (H - T - B);
+      let g = '';
+      for (const b of o.bands || [])
+        g += `<rect x="${L}" y="${y(b.to)}" width="${W - L - R}" height="${Math.max(0, y(b.from) - y(b.to))}" fill="${b.color}" opacity="0.10"/>`;
+      for (const v of o.yTicks)
+        g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 5}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+      if (o.thr != null) g += `<line class="thr" x1="${L}" x2="${W - R}" y1="${y(o.thr)}" y2="${y(o.thr)}"/>`;
+      o.xTicks.forEach((t, i) => {
+        g += `<text class="ax" x="${x(t.ts)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === o.xTicks.length - 1 ? 'end' : 'middle'}">${esc(t.label)}</text>`;
+      });
+      for (const sr of o.series) {
+        if (sr.pts.length < 2) continue;
+        const d = sr.pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join(' ');
+        if (sr.area) g += `<path d="${d} L${x(sr.pts[sr.pts.length - 1][0]).toFixed(1)} ${y(o.yMin)} L${x(sr.pts[0][0]).toFixed(1)} ${y(o.yMin)}Z" fill="${sr.color}" opacity="0.18"/>`;
+        g += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="${sr.w || 1.6}" stroke-linejoin="round"/>`;
+      }
+      g += `<line class="cross" id="${o.id}-x" y1="${T}" y2="${H - B}" x1="0" x2="0" opacity="0"/>`;
+      o.host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || 'chart')}">${g}</svg>`;
+      const svg = o.host.firstChild, cross = svg.querySelector('.cross');
+      const near = (pts, t) => { let best = null, bd = Infinity; for (const p of pts) { const dd = Math.abs(p[0] - t); if (dd < bd) { bd = dd; best = p; } } return best; };
+      const move = ev => {
+        const r = svg.getBoundingClientRect();
+        const t = o.t0 + ((ev.clientX - r.left) - L) / ((W - L - R) || 1) * (o.t1 - o.t0);
+        if (t < o.t0 || t > o.t1) return leave();
+        const ps = o.series.map(sr => near(sr.pts, t));
+        if (!ps[0]) return;
+        cross.setAttribute('x1', x(ps[0][0])); cross.setAttribute('x2', x(ps[0][0])); cross.setAttribute('opacity', '0.6');
+        o.onHover && o.onHover(ps[0][0], ps.map(p => p && p[1]));
+      };
+      const leave = () => { cross.setAttribute('opacity', '0'); o.onHover && o.onHover(null, []); };
+      svg.addEventListener('mousemove', move);
+      svg.addEventListener('mouseleave', leave);
+    };
+    draw();
+    resizers.fns.set(o.id, draw);
   }
 
-  function buildLegend(el, names, colors, hidden, onToggle) {
-    el.innerHTML = names.map(n =>
-      `<span class="item${hidden.has(n) ? ' off' : ''}" data-name="${esc(n)}">
-        <span class="sw" style="background:${colors[n]}"></span>${esc(n)}
-      </span>`
-    ).join('');
-    el.querySelectorAll('.item').forEach(item => {
-      item.addEventListener('click', () => {
-        const n = item.dataset.name;
-        hidden.has(n) ? hidden.delete(n) : hidden.add(n);
-        item.classList.toggle('off');
-        onToggle();
+  function dayTicks(t0, t1) {
+    const out = [{ ts: t0, label: new Date(t0 * 1000).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + hhmm(t0) }];
+    const d = new Date(t0 * 1000); d.setHours(24, 0, 0, 0);
+    for (let t = d.getTime() / 1000; t < t1 - 6 * 3600; t += 86400)
+      out.push({ ts: t, label: new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'short' }) });
+    out.push({ ts: t1, label: 'now' });
+    if (out.length > 2 && out[1].ts - t0 < (t1 - t0) * 0.2) out.shift();   // would collide with the first midnight label
+    return out;
+  }
+
+  // ── How busy each radio has been: one small chart per radio ─────────────
+  // Click a card to expand it. Clicking an access point in the links panel above
+  // filters this panel to that AP's radios, expands them and scrolls here.
+  const busy = { rows: [], t0: 0, t1: 0, ap: null, open: new Set() };
+
+  function renderBusy(radios) {
+    const rs = radios.filter(r => r.points && r.points.length > 2);
+    if (!rs.length) { busy.rows = []; $('busy-grid').innerHTML = '<div class="empty">no radio data yet</div>'; return; }
+    const BUCKET = 1800;   // 30-minute averages: the raw 5-minute data is just noise at this size
+    busy.rows = rs.map(r => {
+      const last = r.points[r.points.length - 1];
+      const m = new Map();
+      for (const p of r.points) {
+        const k = Math.floor(p.ts / BUCKET) * BUCKET + BUCKET / 2;
+        const e = m.get(k) || { s: 0, n: 0, mx: 0 };
+        e.s += p.cu ?? 0; e.n++; e.mx = Math.max(e.mx, p.cu ?? 0); m.set(k, e);
+      }
+      const pts = [...m].sort((a, b) => a[0] - b[0]).map(([t, e]) => ({ t, avg: e.s / e.n, mx: e.mx }));
+      const avg = r.points.reduce((a, p) => a + (p.cu ?? 0), 0) / r.points.length;
+      const over = r.points.filter(p => (p.cu ?? 0) >= 70).length / r.points.length * 100;
+      const peak = Math.max(...r.points.map(p => p.cu ?? 0));
+      return { name: r.name, ap: r.name.split(' · ')[0], radio: r.name.split(' · ')[1], last, pts, avg, over, peak };
+    }).sort((a, b) => b.avg - a.avg);
+    busy.t0 = Math.min(...busy.rows.map(r => r.pts[0].t));
+    busy.t1 = Math.max(...busy.rows.map(r => r.pts[r.pts.length - 1].t));
+    drawBusy();
+  }
+
+  function drawBusy() {
+    const box = $('busy-grid'), { t0, t1 } = busy;
+    const rows = busy.rows.filter(r => !busy.ap || r.ap === busy.ap);
+    $('busy-range').textContent = `${busy.rows.length} radios · last ${Math.round((t1 - t0) / 3600 / 24 * 10) / 10} days`;
+    $('busy-filter').innerHTML = busy.ap
+      ? `Showing <b>${esc(busy.ap)}</b> only <button type="button" id="busy-all">Show all radios</button>` : '';
+    if (busy.ap) $('busy-all').onclick = () => { busy.ap = null; drawBusy(); };
+    box.innerHTML = rows.map((r, i) => {
+      const open = busy.open.has(r.name);
+      return `<div class="busy${open ? ' open' : ''}" data-radio="${esc(r.name)}" tabindex="0" role="button" aria-expanded="${open}" title="${open ? 'Click to shrink' : 'Click to expand'}">
+        <div class="busy-top"><span class="busy-name">${esc(r.ap)}</span>
+        <span class="busy-band">${bandLabel(r.radio, r.last.channel)} · ch ${esc(r.last.channel ?? '—')}</span>
+        <span class="busy-now" style="color:${busyColor(r.last.cu ?? 0)}">${r.last.cu ?? 0}%</span></div>
+        <div class="busy-sub" id="bs${i}"></div>
+        <div id="bc${i}"></div>
+        ${open ? `<dl class="busy-facts"><div><dt>Average</dt><dd>${Math.round(r.avg)}%</dd></div><div><dt>Peak</dt><dd>${r.peak}%</dd></div>
+          <div><dt>Congested</dt><dd>${Math.round(r.over)}% of the time</dd></div><div><dt>Clients now</dt><dd>${r.last.num_sta ?? 0}</dd></div></dl>` : ''}
+      </div>`;
+    }).join('') || '<div class="empty">no matching radios</div>';
+    rows.forEach((r, i) => {
+      const open = busy.open.has(r.name);
+      const def = `average ${Math.round(r.avg)}% · congested ${Math.round(r.over)}% of the time`;
+      $('bs' + i).textContent = def;
+      drawChart({
+        id: 'bx' + i, host: $('bc' + i), h: open ? 190 : 84, yMin: 0, yMax: 100, yTicks: open ? [0, 25, 50, 75, 100] : [0, 50, 100],
+        thr: 70, padL: 26, label: `${r.name} busyness over time`, t0, t1, xTicks: dayTicks(t0, t1),
+        series: [{ pts: r.pts.map(p => [p.t, Math.round(p.avg)]), color: busyColor(r.avg), area: true, w: 1.5 },
+                 ...(open ? [{ pts: r.pts.map(p => [p.t, p.mx]), color: 'var(--dim)', w: 1 }] : [])],
+        onHover: (t, v) => { $('bs' + i).textContent = t == null ? def : `${dayTime(t)} · ${v[0]}% busy` + (open && v[1] != null ? ` (peak ${v[1]}%)` : ''); },
       });
     });
   }
 
-  function renderUtilChart(radios, events) {
-    const svg = $('util-chart'), tip = $('util-tip');
-    const W = 900, H = 220, padL = 34, padR = 10, padT = 10, padB = 30, eventRowH = 14;
-    const plotH = H - padT - padB - eventRowH;
-    const names = radios.map(r => r.name);
-    const colors = seriesColors(names);
-    const hidden = new Set();
+  $('busy-grid').addEventListener('click', ev => {
+    const c = ev.target.closest('.busy'); if (!c) return;
+    const n = c.dataset.radio;
+    busy.open.has(n) ? busy.open.delete(n) : busy.open.add(n);
+    drawBusy();
+  });
+  $('busy-grid').addEventListener('keydown', ev => {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('busy')) { ev.preventDefault(); ev.target.click(); }
+  });
 
-    if (!radios.length) {
-      svg.innerHTML = '';
-      $('util-legend').innerHTML = '<span style="font-family:var(--mono);font-size:11px;color:var(--mute)">no utilisation data yet</span>';
+  // From the access-point links panel: show just that AP's radios, expanded.
+  function showApRadios(ap) {
+    if (!busy.rows.some(r => r.ap === ap)) return;
+    busy.ap = ap;
+    busy.rows.filter(r => r.ap === ap).forEach(r => busy.open.add(r.name));
+    drawBusy();
+    $('busy-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── Busiest times of day: radio × hour heat strip ───────────────────────
+  function renderHeat(hourly, radios) {
+    const box = $('heat');
+    if (!hourly.length) { box.innerHTML = '<div class="empty">not enough history yet</div>'; return; }
+    const chan = {};
+    for (const r of radios) { const l = r.points && r.points[r.points.length - 1]; if (l) chan[r.name] = l.channel; }
+    const rows = hourly.map(r => {
+      const m = new Map(r.hours.map(h => [h.hour, h.avg_cu]));
+      const vals = [...m.values()];
+      return { name: r.name, m, mean: vals.reduce((a, b) => a + b, 0) / (vals.length || 1) };
+    }).sort((a, b) => b.mean - a.mean);
+    // colour steps match the thresholds used elsewhere on the page (50 / 70)
+    const col = v => v >= 70 ? '#c0392b' : v >= 50 ? '#b8860b' : v >= 25 ? '#2f7d46' : '#1d4b2c';
+    let h = '<div class="heat"><div></div>';
+    for (let i = 0; i < 24; i++) h += `<div class="hh">${i % 3 === 0 ? String(i).padStart(2, '0') : ''}</div>`;
+    for (const r of rows) {
+      const [ap, radio] = r.name.split(' · ');
+      h += `<div class="rl" title="${esc(r.name)}">${esc(ap)} <small>${bandLabel(radio, chan[r.name])}</small></div>`;
+      for (let i = 0; i < 24; i++) {
+        const v0 = r.m.get(i), v = v0 == null ? null : Math.round(v0);
+        h += v == null ? '<div class="c" style="background:var(--inset)"></div>'
+          : `<div class="c" style="background:${col(v)}" title="${esc(ap)} ${esc(bandLabel(radio, chan[r.name]))} · ${String(i).padStart(2, '0')}:00 · ${v}% busy">${v}</div>`;
+      }
+    }
+    h += '</div><div class="heat-key"><span><i style="background:#1d4b2c"></i>under 25%: quiet</span><span><i style="background:#2f7d46"></i>25–50%: fine</span><span><i style="background:#b8860b"></i>50–70%: busy</span><span><i style="background:#c0392b"></i>70%+: congested</span></div>';
+    box.innerHTML = h;
+  }
+
+  // ── Access point links: tree + 24 h history of each wireless backhaul ───
+  function signalVerdict(dbm) {
+    if (dbm == null) return ['no reading', 'var(--mute)'];
+    if (dbm >= -60) return ['excellent', 'var(--good)'];
+    if (dbm >= -67) return ['good', 'var(--good)'];
+    if (dbm >= -72) return ['fair', 'var(--warn)'];
+    return ['weak', 'var(--crit)'];
+  }
+
+  // ── Switch / gateway detail (click a node in the tree) ───────────────────
+  const mesh = { sel: null, nodes: new Map(), health: {}, range: 24 };
+  const fmtUp = sec => { if (!sec) return '—'; const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600); return d ? `${d} d ${h} h` : `${h} h ${Math.floor(sec % 3600 / 60)} m`; };
+  const lvl = (v, warn, crit) => v == null ? 'var(--ink)' : v >= crit ? 'var(--crit)' : v >= warn ? 'var(--warn)' : 'var(--good)';
+  const rate = v => v == null ? '—' : v >= 100 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+
+  // CPU temperature / CPU / memory history for the selected switch or gateway.
+  function drawHealthCharts(n) {
+    const host = $('dd-charts'), all = mesh.health[n.mac] || [];
+    const now = Math.floor(Date.now() / 1000), from = now - mesh.range * 3600;
+    const rows = all.filter(r => r.ts >= from);
+    const defs = [
+      { key: 'temp', title: 'CPU temperature', unit: '°C', color: 'var(--warn)', temp: true },
+      { key: 'cpu', title: 'CPU load', unit: '%', color: 'var(--accent)' },
+      { key: 'mem', title: 'Memory used', unit: '%', color: 'var(--dim)' },
+    ].filter(d => rows.some(r => r[d.key] != null));
+    if (rows.length < 3 || !defs.length) {
+      host.innerHTML = `<div class="empty" style="padding:6px 0">Collecting history. ${rows.length ? 'Readings so far: ' + rows.length + '.' : 'Logging started today.'}</div>`;
       return;
     }
-
-    const allTs = [...new Set(radios.flatMap(r => r.points.map(p => p.ts)))].sort((a,b) => a-b);
-    const minTs = allTs[0], maxTs = allTs[allTs.length - 1];
-    const span = (maxTs - minTs) || 1;
-    const x = ts => padL + (ts - minTs) / span * (W - padL - padR);
-    const y = v => padT + (1 - v / 100) * plotH;
-
-    const seriesMaps = radios.map(r => ({ name: r.name, map: new Map(r.points.map(p => [p.ts, p])) }));
-
-    function draw() {
-      let svgBody = `
-        <rect class="lc-band" x="${padL}" y="${y(100)}" width="${W-padL-padR}" height="${y(70)-y(100)}" fill="var(--crit)"/>
-        <rect class="lc-band" x="${padL}" y="${y(70)}" width="${W-padL-padR}" height="${y(50)-y(70)}" fill="var(--warn)"/>`;
-      [0,25,50,75,100].forEach(v => {
-        svgBody += `<line class="lc-grid" x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}"/>
-          <text class="lc-axis-label" x="${padL-6}" y="${y(v)+3}" text-anchor="end">${v}</text>`;
-      });
-      svgBody += `<line class="lc-threshold" x1="${padL}" x2="${W-padR}" y1="${y(70)}" y2="${y(70)}"/>`;
-
-      // x-axis date ticks (5 evenly spaced)
-      for (let i = 0; i <= 4; i++) {
-        const ts = minTs + (span * i / 4);
-        const lbl = new Date(ts * 1000).toLocaleDateString('en-GB', { day:'2-digit', month:'short' }) +
-                    ' ' + new Date(ts * 1000).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
-        svgBody += `<text class="lc-axis-label" x="${x(ts)}" y="${H-eventRowH-8}" text-anchor="${i===0?'start':i===4?'end':'middle'}">${lbl}</text>`;
-      }
-
-      seriesMaps.forEach(({ name, map }) => {
-        if (hidden.has(name)) return;
-        const pts = radios.find(r => r.name === name).points;
-        if (!pts.length) return;
-        const d = pts.map((p,i) => (i?'L':'M') + x(p.ts).toFixed(1) + ' ' + y(p.cu ?? 0).toFixed(1)).join(' ');
-        const last = pts[pts.length-1];
-        svgBody += `<path class="lc-series" d="${d}" stroke="${colors[name]}"/>
-          <circle class="lc-dot" cx="${x(last.ts).toFixed(1)}" cy="${y(last.cu ?? 0).toFixed(1)}" r="3" fill="${colors[name]}"/>`;
-      });
-
-      // event ticks in the strip below the plot
-      const tickY = H - eventRowH / 2 - 4;
-      (events || []).forEach(e => {
-        if (e.ts < minTs || e.ts > maxTs) return;
-        const c = EVENT_TICK_COLOR[e.type] || 'var(--mute)';
-        svgBody += `<g class="lc-event" data-ts="${e.ts}" data-title="${esc(e.title)}: ${esc(e.message||'')}">
-          <circle cx="${x(e.ts).toFixed(1)}" cy="${tickY}" r="7" fill="transparent"/>
-          <circle cx="${x(e.ts).toFixed(1)}" cy="${tickY}" r="2.5" fill="${c}"/>
-        </g>`;
-      });
-
-      svgBody += `<line class="lc-cross" id="util-cross" x1="0" x2="0" y1="${padT}" y2="${H-eventRowH-padB+20}"/>`;
-      svg.innerHTML = svgBody;
-
-      svg.querySelectorAll('.lc-event').forEach(g => {
-        g.addEventListener('click', () => jumpToEvent(Number(g.dataset.ts)));
+    host.innerHTML = defs.map(d => `<div class="lc"><div class="lc-t">${d.title} <span class="lc-hover" id="dh-${d.key}"></span></div><div id="dhc-${d.key}"></div></div>`).join('');
+    const t0 = rows[0].ts, t1 = rows[rows.length - 1].ts, span = t1 - t0;
+    const xTicks = mesh.range > 24 ? dayTicks(t0, t1)
+      : [{ ts: t0, label: hhmm(t0) }, { ts: (t0 + t1) / 2, label: hhmm((t0 + t1) / 2) }, { ts: t1, label: 'now' }];
+    const spanTxt = span >= 7200 ? Math.round(span / 3600) + ' h' : Math.max(1, Math.round(span / 60)) + ' min';
+    for (const d of defs) {
+      // 10-minute medians keep a 7-day chart readable without hiding a sustained climb
+      const B = mesh.range > 24 ? 1800 : 600, b = new Map();
+      for (const r of rows) if (r[d.key] != null) { const k = Math.floor(r.ts / B); (b.get(k) || b.set(k, []).get(k)).push(r[d.key]); }
+      const pts = [...b].sort((x, y) => x[0] - y[0]).map(([k, v]) => { v.sort((x, y) => x - y); return [k * B + B / 2, v[v.length >> 1]]; });
+      const vals = pts.map(p => p[1]), lo = Math.min(...vals), hi = Math.max(...vals);
+      const def = `range ${lo.toFixed(d.temp ? 1 : 0)}–${hi.toFixed(d.temp ? 1 : 0)} ${d.unit} over ${spanTxt}`;
+      $('dh-' + d.key).textContent = def;
+      const yMin = d.temp ? Math.max(0, Math.floor((lo - 8) / 10) * 10) : 0;
+      const yMax = d.temp ? Math.max(100, Math.ceil((hi + 4) / 10) * 10) : 100;
+      const step = (yMax - yMin) / 4;
+      drawChart({
+        id: 'dhx-' + d.key, host: $('dhc-' + d.key), h: 130, padL: 34, yMin, yMax,
+        yTicks: [0, 1, 2, 3, 4].map(i => Math.round(yMin + step * i)),
+        bands: d.temp ? [{ from: 85, to: 95, color: 'var(--warn)' }, { from: 95, to: yMax, color: 'var(--crit)' }] : undefined,
+        thr: d.temp ? 95 : undefined, label: `${n.name} ${d.title}`, t0, t1, xTicks,
+        series: [{ pts, color: d.color, w: 1.7, area: !d.temp }],
+        onHover: (t, v) => { $('dh-' + d.key).textContent = t == null ? def : `${dayTime(t)} · ${v[0].toFixed(d.temp ? 1 : 0)} ${d.unit}`; },
       });
     }
-    draw();
-
-    buildLegend($('util-legend'), names, colors, hidden, draw);
-    $('util-range').textContent = `${new Date(minTs*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'})} – ${new Date(maxTs*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}`;
-
-    svg.addEventListener('mousemove', ev => {
-      const rect = svg.getBoundingClientRect();
-      const mx = (ev.clientX - rect.left) / rect.width * W;
-      const mts = minTs + (mx - padL) / (W - padL - padR) * span;
-      let best = allTs[0], bestDiff = Infinity;
-      for (const t of allTs) { const diff = Math.abs(t - mts); if (diff < bestDiff) { bestDiff = diff; best = t; } }
-      const cross = $('util-cross');
-      if (cross) { cross.setAttribute('x1', x(best)); cross.setAttribute('x2', x(best)); cross.setAttribute('opacity','0.5'); }
-
-      const rows = seriesMaps
-        .filter(({name}) => !hidden.has(name))
-        .map(({name, map}) => ({ name, p: map.get(best) }))
-        .filter(r => r.p);
-      if (!rows.length) { tip.style.opacity = '0'; return; }
-      const dt = new Date(best*1000).toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
-      tip.innerHTML = `<div class="tt">${dt}</div>` + rows.map(r =>
-        `<div class="row"><span class="sw" style="background:${colors[r.name]}"></span>${esc(r.name)}: ${r.p.cu ?? '—'}% · ${r.p.num_sta ?? 0} clients</div>`
-      ).join('');
-      tip.style.left = (x(best) / W * rect.width) + 'px';
-      tip.style.top = (y(rows[0].p.cu ?? 0) / H * rect.height) + 'px';
-      tip.style.opacity = '1';
-    });
-    svg.addEventListener('mouseleave', () => {
-      tip.style.opacity = '0';
-      const cross = $('util-cross'); if (cross) cross.setAttribute('opacity','0');
-    });
   }
 
-  function renderHourlyChart(hourly) {
-    const svg = $('hourly-chart'), tip = $('hourly-tip');
-    const W = 900, H = 200, padL = 34, padR = 10, padT = 10, padB = 26;
-    const plotH = H - padT - padB;
-    const names = hourly.map(r => r.name);
-    const colors = seriesColors(names);
-    const hidden = new Set();
+  function drawDevDetail() {
+    const box = $('dev-detail'); if (!box) return;
+    const n = mesh.sel && mesh.nodes.get(mesh.sel), d = n && n.detail;
+    if (!d) { box.innerHTML = ''; return; }
+    const tile = (k, v, note, col) => `<div class="dd-tile"><div class="k">${k}</div><div class="v" style="color:${col || 'var(--ink)'}">${v}</div>${note ? `<div class="n">${note}</div>` : ''}</div>`;
+    const tiles = [
+      tile('Uptime', fmtUp(d.uptime)),
+      d.cpu != null ? tile('CPU', d.cpu + '%', d.load1 != null ? 'load ' + d.load1 : '', lvl(d.cpu, 70, 90)) : '',
+      d.mem != null ? tile('Memory', d.mem + '%', '', lvl(d.mem, 85, 95)) : '',
+      d.temp != null ? tile('Temperature', d.temp + ' °C', 'CPU', lvl(d.temp, 85, 95)) : '',
+      d.poe_used != null ? tile('PoE draw', d.poe_used + ' W', d.poe_budget ? `of ${d.poe_budget} W budget` : '', d.poe_budget ? lvl(d.poe_used / d.poe_budget * 100, 75, 90) : '') : '',
+      d.wan ? tile('Internet', (d.wan.latency ?? '—') + ' ms', `${d.wan.availability ?? '—'}% available · ${d.wan.max_speed ? d.wan.max_speed / 1000 + ' Gbps port' : ''}`) : '',
+    ].join('');
+    const up = d.ports.filter(p => p.up), idle = d.ports.length - up.length;
+    const rows = up.map(p => {
+      const to = p.to ? esc(p.to) : (p.macs ? `${p.macs} device${p.macs === 1 ? '' : 's'}` : '<span class="dim">—</span>');
+      const lost = (p.errors || 0) + (p.drops || 0), bad = p.pkts ? lost / p.pkts > 1e-4 : lost > 0;   // flag only a meaningful share of packets, not lifetime totals
+      const lostTxt = lost ? `${lost.toLocaleString('en-GB')} lost` + (p.pkts ? ` (${(lost / p.pkts * 100).toFixed(3)}%)` : '') : '0';
+      return `<tr><td>${esc(p.name || 'Port ' + p.idx)}</td><td>${to}</td>
+        <td class="r">${p.speed >= 1000 ? p.speed / 1000 + ' Gbps' : p.speed + ' Mbps'}</td>
+        <td class="r">${rate(p.rx_mbps)} / ${rate(p.tx_mbps)}</td>
+        <td class="r">${p.poe_w != null ? p.poe_w + ' W' : '—'}</td>
+        <td class="r" style="color:${bad ? 'var(--warn)' : 'var(--mute)'}">${lostTxt}</td>
+        <td class="r" style="color:${p.flaps > 5 ? 'var(--warn)' : 'var(--mute)'}">${p.flaps ?? '—'}</td></tr>`;
+    }).join('');
+    box.innerHTML = `<div class="dd-box"><div class="dd-h"><span class="nm">${esc(n.name)}</span>
+      <span class="md">${esc(d.model || '')} · firmware ${esc(d.version || '?')}${d.upgradable ? ' · <span style="color:var(--warn)">update available</span>' : ''}</span>
+      <button type="button" id="dev-close">Close</button></div>
+      <div class="dd-tiles">${tiles}</div>
+      <div class="dd-range"><span>History</span><button type="button" data-h="24" class="${mesh.range === 24 ? 'on' : ''}">24 hours</button><button type="button" data-h="168" class="${mesh.range === 168 ? 'on' : ''}">7 days</button></div>
+      <div class="dd-charts" id="dd-charts"></div>
+      <div class="tbl-x"><table class="ports"><thead><tr><th>Port</th><th>Connected to</th><th class="r">Link</th><th class="r">Now in / out (Mbps)</th><th class="r">PoE</th><th class="r">Packets lost</th><th class="r">Link drops</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="dd-foot">${idle ? `${idle} unused port${idle === 1 ? '' : 's'} not shown. ` : ''}Traffic is as seen by the ${n.kind === 'gateway' ? 'gateway' : 'switch'}: "in" is data arriving from the device. Packets lost is errors plus drops since the last restart, shown in amber only if it is over 0.01% of traffic. "Link drops" is how many times the cable has gone down since the last restart; a high count on one port suggests a bad cable. Port figures are the latest reading, refreshed every 5 minutes.</div></div>`;
+    box.querySelectorAll('.dd-range button').forEach(b => b.onclick = () => { mesh.range = Number(b.dataset.h); drawDevDetail(); });
+    drawHealthCharts(n);
+    $('dev-close').onclick = () => { mesh.sel = null; $('mesh-body').querySelectorAll('.mn.sel').forEach(x => x.classList.remove('sel')); drawDevDetail(); };
+  }
 
-    if (!hourly.length) {
-      svg.innerHTML = '';
-      $('hourly-legend').innerHTML = '<span style="font-family:var(--mono);font-size:11px;color:var(--mute)">not enough history yet</span>';
-      return;
+  // The parent named in "Wireless link to X": an AP goes to its radios, a switch/gateway opens its detail.
+  function parentLink(par) {
+    if (!par) return 'its parent';
+    const kind = par.kind === 'ap' ? 'ap' : par.detail ? 'dev' : '';
+    if (!kind) return esc(par.name);
+    return `<a href="#" class="pl" data-${kind}="${esc(kind === 'ap' ? par.name : par.mac)}" title="${kind === 'ap' ? 'Show this access point\'s radios' : 'Show this device\'s ports and health'}">${esc(par.name)}</a>`;
+  }
+
+  function renderMesh(d) {
+    const panel = $('mesh-panel'), nodes = (d && d.nodes) || [];
+    if (!nodes.length) { panel.hidden = true; return; }
+    const byMac = new Map(nodes.map(n => [n.mac, n])), kids = new Map(), roots = [];
+    for (const n of nodes) {
+      if (n.parent_mac && byMac.has(n.parent_mac)) { (kids.get(n.parent_mac) || kids.set(n.parent_mac, []).get(n.parent_mac)).push(n); }
+      else roots.push(n);
     }
-
-    const x = h => padL + h / 23 * (W - padL - padR);
-    const y = v => padT + (1 - v / 100) * plotH;
-    const seriesMaps = hourly.map(r => ({ name: r.name, map: new Map(r.hours.map(h => [h.hour, h.avg_cu])) }));
-
-    function draw() {
-      let svgBody = `
-        <rect class="lc-band" x="${padL}" y="${y(100)}" width="${W-padL-padR}" height="${y(70)-y(100)}" fill="var(--crit)"/>
-        <rect class="lc-band" x="${padL}" y="${y(70)}" width="${W-padL-padR}" height="${y(50)-y(70)}" fill="var(--warn)"/>`;
-      [0,25,50,75,100].forEach(v => {
-        svgBody += `<line class="lc-grid" x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}"/>
-          <text class="lc-axis-label" x="${padL-6}" y="${y(v)+3}" text-anchor="end">${v}</text>`;
-      });
-      svgBody += `<line class="lc-threshold" x1="${padL}" x2="${W-padR}" y1="${y(70)}" y2="${y(70)}"/>`;
-      for (let h = 0; h <= 23; h += 3) {
-        svgBody += `<text class="lc-axis-label" x="${x(h)}" y="${H-8}" text-anchor="middle">${String(h).padStart(2,'0')}:00</text>`;
+    const NW = 168, NH = 42, PX = 215, PY = 56;
+    let row = 0, maxDepth = 0;
+    const pos = new Map();
+    const place = (n, depth) => {
+      maxDepth = Math.max(maxDepth, depth);
+      const ks = kids.get(n.mac) || [];
+      let yy;
+      if (!ks.length) yy = row++;
+      else { const ys = ks.map(k => place(k, depth + 1)); yy = (ys[0] + ys[ys.length - 1]) / 2; }
+      pos.set(n.mac, { x: depth * PX, y: yy * PY });
+      return yy;
+    };
+    roots.forEach(r => place(r, 0));
+    const W = maxDepth * PX + NW, H = Math.max(row, 1) * PY - (PY - NH);
+    let links = '', boxes = '';
+    for (const n of nodes) {
+      const c = pos.get(n.mac), p = n.parent_mac && pos.get(n.parent_mac);
+      if (p) {
+        const x1 = p.x + NW, y1 = p.y + NH / 2, x2 = c.x, y2 = c.y + NH / 2, mx = (x1 + x2) / 2, wl = n.link === 'wireless';
+        links += `<path class="ml${wl ? ' wl' : ''}${wl && n.signal != null && n.signal < -70 ? ' weak' : ''}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
       }
-      seriesMaps.forEach(({ name, map }) => {
-        if (hidden.has(name)) return;
-        const pts = [];
-        for (let h = 0; h <= 23; h++) if (map.has(h)) pts.push({ h, v: map.get(h) });
-        if (!pts.length) return;
-        const d = pts.map((p,i) => (i?'L':'M') + x(p.h).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
-        svgBody += `<path class="lc-series" d="${d}" stroke="${colors[name]}"/>`;
-        pts.forEach(p => { svgBody += `<circle class="lc-dot" cx="${x(p.h).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="2.5" fill="${colors[name]}"/>`; });
-      });
-      svgBody += `<line class="lc-cross" id="hourly-cross" x1="0" x2="0" y1="${padT}" y2="${H-padB}"/>`;
-      svg.innerHTML = svgBody;
+      let sub = n.kind === 'ap' ? `${n.clients ?? 0} clients` : n.kind;
+      if (n.link === 'wireless' && n.signal != null) sub = `${n.signal} dBm · ${n.rx_mbps ?? '?'} Mbps`;
+      else if (n.link === 'wire' && n.speed_mbps) sub += ` · ${n.speed_mbps >= 1000 ? n.speed_mbps / 1000 + ' Gbps' : n.speed_mbps + ' Mbps'}`;
+      const isAp = n.kind === 'ap', isDev = !!n.detail;
+      boxes += `<g class="mn${n.online ? '' : ' off'}${n.kind === 'gateway' ? ' gw' : ''}${isAp ? ' ap' : ''}${isDev ? ' dev' : ''}${isDev && mesh.sel === n.mac ? ' sel' : ''}" transform="translate(${c.x},${c.y})"${isAp ? ` data-ap="${esc(n.name)}" tabindex="0" role="link" aria-label="Show ${esc(n.name)} radio history"` : ''}${isDev ? ` data-mac="${esc(n.mac)}" tabindex="0" role="button" aria-label="Show ${esc(n.name)} details"` : ''}><rect width="${NW}" height="${NH}" rx="3"/>` +
+        `<text x="9" y="17">${esc(n.name.length > 22 ? n.name.slice(0, 21) + '…' : n.name)}</text><text class="sub" x="9" y="33">${esc(sub)}</text></g>`;
     }
-    draw();
-    buildLegend($('hourly-legend'), names, colors, hidden, draw);
-
-    svg.addEventListener('mousemove', ev => {
-      const rect = svg.getBoundingClientRect();
-      const mx = (ev.clientX - rect.left) / rect.width * W;
-      const hour = Math.max(0, Math.min(23, Math.round((mx - padL) / (W - padL - padR) * 23)));
-      const cross = $('hourly-cross');
-      if (cross) { cross.setAttribute('x1', x(hour)); cross.setAttribute('x2', x(hour)); cross.setAttribute('opacity','0.5'); }
-
-      const rows = seriesMaps
-        .filter(({name}) => !hidden.has(name))
-        .map(({name, map}) => ({ name, v: map.get(hour) }))
-        .filter(r => r.v != null);
-      if (!rows.length) { tip.style.opacity = '0'; return; }
-      tip.innerHTML = `<div class="tt">${String(hour).padStart(2,'0')}:00</div>` + rows.map(r =>
-        `<div class="row"><span class="sw" style="background:${colors[r.name]}"></span>${esc(r.name)}: ${r.v}%</div>`
-      ).join('');
-      tip.style.left = (x(hour) / W * rect.width) + 'px';
-      tip.style.top = (y(rows[0].v) / H * rect.height) + 'px';
-      tip.style.opacity = '1';
+    const wl = nodes.filter(n => n.link === 'wireless');
+    $('mesh-count').textContent = `${nodes.length} devices · ${wl.length} wireless ${wl.length === 1 ? 'link' : 'links'}`;
+    let body = `<div class="tree-wrap"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Network tree">${links}${boxes}</svg></div>` +
+      `<div class="tree-key">Solid line: cable. Dashed line: wireless link between access points (the weak spot, so it's tracked below). Click an access point to see how busy its radios have been, or a switch or the gateway for its ports and health.</div>`;
+    body += '<div id="dev-detail"></div>';
+    body += wl.map(n => {
+      const [word, wc] = signalVerdict(n.signal);
+      return `<div class="lk"><div class="lk-h"><span class="lk-name">${esc(n.name)}</span>
+        <span class="lk-verdict" style="color:${wc}">${word}${n.signal != null ? ' · ' + n.signal + ' dBm' : ''}</span>
+        <span class="lk-detail">Wireless link to ${parentLink(byMac.get(n.parent_mac))}${n.rx_mbps ? ` · now ${n.tx_mbps ?? '?'} Mbps up / ${n.rx_mbps} Mbps down` : ''}. Higher (closer to 0 dBm) is stronger; above -67 is healthy.</span></div>
+        <div class="lk-charts"><div class="lc"><div class="lc-t">Signal strength <span class="lc-hover" id="lcs-${esc(n.mac)}"></span></div><div id="lcsc-${esc(n.mac)}"></div></div>
+        <div class="lc"><div class="lc-t">Link speed: <b style="color:var(--good)">down</b> / <b style="color:var(--dim)">up</b> <span class="lc-hover" id="lcr-${esc(n.mac)}"></span></div><div id="lcrc-${esc(n.mac)}"></div></div></div></div>`;
+    }).join('');
+    panel.hidden = false;
+    $('mesh-body').innerHTML = body;
+    mesh.nodes = byMac; mesh.health = d.health || {};
+    if (!mesh.bound) $('mesh-body').addEventListener('click', ev => {
+      const a = ev.target.closest('a.pl'); if (!a) return;
+      ev.preventDefault();
+      if (a.dataset.ap) return showApRadios(a.dataset.ap);
+      mesh.sel = a.dataset.dev;
+      $('mesh-body').querySelectorAll('.mn.dev').forEach(x => x.classList.toggle('sel', x.dataset.mac === mesh.sel));
+      drawDevDetail();
+      $('dev-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
-    svg.addEventListener('mouseleave', () => {
-      tip.style.opacity = '0';
-      const cross = $('hourly-cross'); if (cross) cross.setAttribute('opacity','0');
+    mesh.bound = true;
+    drawDevDetail();
+    $('mesh-body').querySelectorAll('.mn.dev').forEach(g => {
+      const go = () => { mesh.sel = mesh.sel === g.dataset.mac ? null : g.dataset.mac; $('mesh-body').querySelectorAll('.mn.dev').forEach(x => x.classList.toggle('sel', x.dataset.mac === mesh.sel)); drawDevDetail(); };
+      g.addEventListener('click', go);
+      g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
     });
+    $('mesh-body').querySelectorAll('.mn.ap').forEach(g => {
+      g.addEventListener('click', () => showApRadios(g.dataset.ap));
+      g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); showApRadios(g.dataset.ap); } });
+    });
+    for (const n of wl) {
+      const hist = ((d.history || {})[n.mac] || []).filter(r => r.ts);
+      const sh = $('lcsc-' + n.mac), rh = $('lcrc-' + n.mac);
+      if (hist.length < 3) { sh.innerHTML = rh.innerHTML = '<div class="empty">collecting history…</div>'; continue; }
+      const t0 = hist[0].ts, t1 = hist[hist.length - 1].ts;
+      const tick = [{ ts: t0, label: hhmm(t0) }, { ts: (t0 + t1) / 2, label: hhmm((t0 + t1) / 2) }, { ts: t1, label: 'now' }];
+      const sig = hist.filter(r => r.signal != null).map(r => [r.ts, r.signal]);
+      // The radio reports 6 Mbps when a direction has been idle, which isn't the link's capability, so drop those
+      // readings and take the median per 20 minutes; the raw samples jump between ~700 and 1200 poll to poll.
+      const smooth = key => {
+        const b = new Map();
+        for (const r of hist) if (r[key] != null && r[key] > 6) { const k = Math.floor(r.ts / 1200); (b.get(k) || b.set(k, []).get(k)).push(r[key]); }
+        return [...b].sort((a, c) => a[0] - c[0]).map(([k, v]) => { v.sort((a, c) => a - c); return [k * 1200 + 600, v[v.length >> 1]]; });
+      };
+      const rx = smooth('rx'), tx = smooth('tx');
+      const sv = sig.map(p => p[1]), lo = Math.floor((Math.min(...sv, -80) - 2) / 10) * 10, hi = Math.min(-30, Math.ceil((Math.max(...sv, -50) + 2) / 10) * 10);
+      const spanH = Math.max(1, Math.round((t1 - t0) / 3600)), range = (arr) => arr.length ? `${Math.min(...arr)} to ${Math.max(...arr)}` : '—';
+      $('lcs-' + n.mac).dataset.def = `last ${spanH} h: ${range(sv)} dBm`; $('lcs-' + n.mac).textContent = $('lcs-' + n.mac).dataset.def;
+      const rv = rx.map(p => p[1]);
+      $('lcr-' + n.mac).dataset.def = `last ${spanH} h: ${range(rv)} Mbps`; $('lcr-' + n.mac).textContent = $('lcr-' + n.mac).dataset.def;
+      drawChart({ id: 'ls' + n.mac, host: sh, h: 130, padL: 34, yMin: lo, yMax: hi, yTicks: [lo, (lo + hi) / 2, hi].map(Math.round),
+        bands: [{ from: lo, to: -72, color: 'var(--crit)' }, { from: -72, to: -67, color: 'var(--warn)' }, { from: -67, to: hi, color: 'var(--good)' }],
+        label: `${n.name} signal strength, 24 hours`, t0, t1, xTicks: tick, series: [{ pts: sig, color: 'var(--accent)', w: 1.8 }],
+        onHover: (t, v) => { const e = $('lcs-' + n.mac); e.textContent = t == null ? e.dataset.def : `${hhmm(t)} · ${v[0]} dBm`; } });
+      drawChart({ id: 'lr' + n.mac, host: rh, h: 130, padL: 40, yMin: 0, yMax: Math.ceil(Math.max(...rv, ...tx.map(p => p[1]), 100) / 100) * 100,
+        yTicks: [0, Math.round(Math.ceil(Math.max(...rv, 100) / 100) * 50), Math.ceil(Math.max(...rv, ...tx.map(p => p[1]), 100) / 100) * 100],
+        label: `${n.name} link speed, 24 hours`, t0, t1, xTicks: tick,
+        series: [{ pts: rx, color: 'var(--good)', w: 1.8 }, { pts: tx, color: 'var(--dim)', w: 1.2 }],
+        onHover: (t, v) => { const e = $('lcr-' + n.mac); e.textContent = t == null ? e.dataset.def : `${hhmm(t)} · ${v[0] ?? '—'} down / ${v[1] ?? '—'} up Mbps`; } });
+    }
+  }
+
+  async function loadMesh() {
+    try { renderMesh(await (await fetch('/api/unifi/mesh')).json()); }
+    catch (e) { $('mesh-panel').hidden = true; }
   }
 
   // ── "Radios now" strip — the tail of each per-radio series ──────────────
@@ -1354,10 +1630,10 @@
     try {
       const d = await (await fetch('/api/unifi/history?days=3')).json();
       renderRadiosNow(d.radios || []);
-      renderUtilChart(d.radios || [], d.events || []);
-      renderHourlyChart(d.hourly || []);
+      renderBusy(d.radios || []);
+      renderHeat(d.hourly || [], d.radios || []);
     } catch (e) {
-      $('util-legend').innerHTML = '<span style="font-family:var(--mono);font-size:11px;color:var(--crit)">chart feed unavailable</span>';
+      $('busy-grid').innerHTML = '<div class="empty" style="color:var(--crit)">chart feed unavailable</div>';
       $('radios-now').innerHTML = '<div class="empty" style="color:var(--crit)">radio feed unavailable</div>';
     }
   }
@@ -1366,11 +1642,12 @@
   // loadClients() first — it sets unifiStaleMin, which loadStatus() reads to
   // decide whether an "all clear" is actually trustworthy.
   async function refresh() { await loadClients(); loadStatus(); loadEvents(); }
-  refresh(); loadSpark(); loadImages(); loadCharts();
+  refresh(); loadSpark(); loadImages(); loadCharts(); loadMesh();
   setInterval(refresh, 30000);
   setInterval(loadSpark, 120000);
   setInterval(loadImages, 300000);
   setInterval(loadCharts, 300000);
+  setInterval(loadMesh, 300000);
 </script>
 </body>
 </html>

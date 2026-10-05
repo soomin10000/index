@@ -27,6 +27,7 @@ import dashboard
 from db import (open_db, log_poll, last_flagged_congestion,
                 check_new_devices, log_speedtest, log_event, get_known_devices,
                 log_radio_util, prune_radio_util, log_ap_links, prune_ap_link_log,
+                log_device_health, prune_device_health_log,
                 log_port_counters, port_flap_baseline, prune_port_counter_log,
                 last_flagged_ports, log_port_flaps)
 
@@ -294,6 +295,7 @@ def _mesh_snapshot(devices):
     for the index page's mesh graph. A wireless uplink carries the mesh link's
     signal (dBm), channel and PHY rates (kbps on the wire -> Mbps here)."""
     nodes = []
+    name_by_mac = {d.get("mac"): d.get("name") for d in devices if d.get("mac")}
     for dev in devices:
         if dev.get("type") not in ("udm", "ugw", "usw", "uap"):
             continue
@@ -318,8 +320,59 @@ def _mesh_snapshot(devices):
             })
         elif up.get("type") == "wire":
             node["speed_mbps"] = up.get("speed")
+        if dev.get("type") in ("udm", "ugw", "usw"):
+            node["detail"] = _device_detail(dev, name_by_mac)
         nodes.append(node)
     return nodes
+
+
+def _num(v, nd=1):
+    try:
+        return round(float(v), nd)
+    except (TypeError, ValueError):
+        return None
+
+
+def _device_detail(dev, name_by_mac):
+    """Health and port table for a switch or the gateway (shown when its node is
+    clicked on /unifi). Current values only; rates are the controller's own
+    bytes/s counters. The WAN address is deliberately not included."""
+    ss = dev.get("system-stats") or {}
+    sy = dev.get("sys_stats") or {}
+    temps = [t.get("value") for t in (dev.get("temperatures") or []) if t.get("value") is not None]
+    down = {d.get("port_idx"): d.get("mac") for d in (dev.get("downlink_table") or [])}
+    is_gw = dev.get("type") in ("udm", "ugw")
+    ports, poe_w = [], 0.0
+    for p in dev.get("port_table", []):
+        w = _num(p.get("poe_power"), 2) or 0.0
+        poe_w += w
+        attached = name_by_mac.get(down.get(p.get("port_idx")))
+        if not attached and p.get("is_uplink"):
+            attached = "WAN" if is_gw else (dev.get("uplink") or {}).get("uplink_device_name")
+        ports.append({
+            "idx": p.get("port_idx"), "name": str(p.get("name") or "")[:24], "up": bool(p.get("up")),
+            "speed": p.get("speed") if p.get("up") else None,
+            "to": str(attached)[:30] if attached else None,
+            "macs": p.get("mac_table_count"),
+            "rx_mbps": _num((p.get("rx_bytes-r") or 0) * 8 / 1e6, 2),
+            "tx_mbps": _num((p.get("tx_bytes-r") or 0) * 8 / 1e6, 2),
+            "poe_w": w if p.get("port_poe") and p.get("poe_enable") else None,
+            "errors": (p.get("rx_errors") or 0) + (p.get("tx_errors") or 0),
+            "drops": (p.get("rx_dropped") or 0) + (p.get("tx_dropped") or 0),
+            "pkts": (p.get("rx_packets") or 0) + (p.get("tx_packets") or 0),
+            "flaps": p.get("link_down_count"),
+        })
+    wan = dev.get("wan1") or {}
+    return {
+        "model": dev.get("model"), "version": dev.get("displayable_version") or dev.get("version"),
+        "uptime": dev.get("uptime"), "cpu": _num(ss.get("cpu")), "mem": _num(ss.get("mem")),
+        "load1": _num(sy.get("loadavg_1"), 2), "temp": _num(max(temps)) if temps else None,
+        "poe_used": round(poe_w, 1) if any(p.get("port_poe") for p in dev.get("port_table", [])) else None,
+        "poe_budget": dev.get("total_max_power"),
+        "wan": {"latency": wan.get("latency"), "availability": wan.get("availability"),
+                "max_speed": wan.get("max_speed")} if is_gw and wan else None,
+        "upgradable": bool(dev.get("upgradable")), "ports": ports,
+    }
 
 
 def _write_mesh_json(nodes):
@@ -465,6 +518,7 @@ def run(interval, client):
             mesh_nodes = _mesh_snapshot(devices)
             _write_mesh_json(mesh_nodes)
             log_ap_links(db, [n for n in mesh_nodes if n.get("link") == "wireless"])
+            log_device_health(db, [n for n in mesh_nodes if n.get("detail")])
         except Exception as e:
             log.warning("Mesh snapshot failed: %s", e)
 
@@ -515,6 +569,7 @@ def run(interval, client):
             prune_radio_util(db)
             prune_port_counter_log(db)
             prune_ap_link_log(db)
+            prune_device_health_log(db)
         sync_speedtest(db, client)
 
         # First poll always renders (so a restart refreshes the PNGs promptly),

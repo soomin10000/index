@@ -1314,7 +1314,7 @@ def _unifi_mesh(hours=24):
         snap = json.loads((UNIFI_DATA / 'mesh.json').read_text())
     except Exception as e:
         return {'nodes': [], 'history': {}, 'error': str(e)}
-    history = {}
+    history, health = {}, {}
     if UNIFI_DB.exists():
         try:
             conn = sqlite3.connect(UNIFI_DB)
@@ -1323,9 +1323,15 @@ def _unifi_mesh(hours=24):
                     'SELECT ts, ap_mac, signal, tx_mbps, rx_mbps FROM ap_link_log '
                     'WHERE ts>=? ORDER BY ts', (cutoff,)):
                 history.setdefault(mac, []).append({'ts': ts, 'signal': sig, 'tx': tx, 'rx': rx})
+            health_cut = int(time.time()) - 7 * 86400
+            for ts, mac, cpu, mem, temp in conn.execute(
+                    'SELECT ts, mac, cpu, mem, temp FROM device_health_log '
+                    'WHERE ts>=? ORDER BY ts', (health_cut,)):
+                health.setdefault(mac, []).append({'ts': ts, 'cpu': cpu, 'mem': mem, 'temp': temp})
             conn.close()
         except Exception:
             pass
+    snap['health'] = health
     snap['history'] = history
     snap['_age_s'] = int(time.time()) - snap.get('ts', 0)
     return snap
