@@ -71,6 +71,29 @@ def check_weak_clients(stations, signal_floor=-74, retry_ceiling=15):
     return flags
 
 
+TEMP_ALERT_C = 95      # alert at/above this CPU temperature...
+TEMP_CLEAR_C = 90      # ...and only clear once it has fallen back below this (hysteresis)
+
+
+def device_temperatures(devices):
+    """{mac: (name, hottest sensor in C)} for every device that reports a temperature.
+    Only the Cloud Gateway Max does today; switches and APs have no sensor here."""
+    out = {}
+    for dev in devices:
+        vals = [t.get("value") for t in (dev.get("temperatures") or []) if t.get("value") is not None]
+        if vals and dev.get("mac"):
+            out[dev["mac"]] = (dev.get("name", dev["mac"]), max(vals))
+    return out
+
+
+def check_temperature(temps, prev_hot):
+    """Return the set of macs currently over temperature. A device already in
+    prev_hot stays hot until it drops below TEMP_CLEAR_C, so a reading hovering
+    around the threshold doesn't alert and clear every poll."""
+    return {mac for mac, (_, t) in temps.items()
+            if t >= TEMP_ALERT_C or (mac in prev_hot and t >= TEMP_CLEAR_C)}
+
+
 def check_port_flapping(devices, baseline, delta_threshold=5):
     """
     Flags switch ports whose link_down_count has risen by at least

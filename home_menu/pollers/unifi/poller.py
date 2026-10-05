@@ -21,13 +21,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path.home() / "ubuntu-sender"))
 
 from unifi_client import UnifiClient, UnifiAuthError
-from checks import check_congestion, check_port_flapping
+from checks import (check_congestion, check_port_flapping, device_temperatures,
+                    check_temperature, TEMP_ALERT_C, TEMP_CLEAR_C)
 import topology
 import dashboard
 from db import (open_db, log_poll, last_flagged_congestion,
                 check_new_devices, log_speedtest, log_event, get_known_devices,
                 log_radio_util, prune_radio_util, log_ap_links, prune_ap_link_log,
-                log_device_health, prune_device_health_log,
+                log_device_health, prune_device_health_log, last_hot_devices,
                 log_port_counters, port_flap_baseline, prune_port_counter_log,
                 last_flagged_ports, log_port_flaps)
 
@@ -416,6 +417,7 @@ def run(interval, client):
     prev_congestion = last_flagged_congestion(db, within_seconds=interval * 2)
     if prev_congestion:
         log.info("Resuming — suppressing re-notification for: %s", prev_congestion)
+    prev_hot = last_hot_devices(db, TEMP_ALERT_C, within_seconds=interval * 3)
     prev_port_flags = last_flagged_ports(db, within_seconds=interval * 2)
     if prev_port_flags:
         log.info("Resuming — suppressing re-notification for flapping ports: %s", prev_port_flags)
@@ -492,6 +494,23 @@ def run(interval, client):
             log.info("Port flapping resolved: %s", key)
             _notify("UniFi: Port flapping resolved", key, sound=False)
             log_event(db, "resolved", "Port flapping resolved", key)
+
+        # Over-temperature (gateway CPU). Alerts at TEMP_ALERT_C, clears below TEMP_CLEAR_C.
+        temps = device_temperatures(devices)
+        curr_hot = check_temperature(temps, prev_hot)
+        for mac in curr_hot - prev_hot:
+            name, t = temps[mac]
+            msg = f"{name} CPU at {t:.0f} C (alert level {TEMP_ALERT_C} C)"
+            log.warning("NEW over-temperature: %s", msg)
+            _notify("UniFi: Device overheating", msg)
+            log_event(db, "overheating", "Device overheating", msg)
+        for mac in prev_hot - curr_hot:
+            name, t = temps.get(mac, (mac, None))
+            msg = f"{name} CPU back to {t:.0f} C" if t is not None else f"{name} no longer reports a temperature"
+            log.info("Over-temperature resolved: %s", msg)
+            _notify("UniFi: Temperature normal", msg, sound=False)
+            log_event(db, "resolved", "Temperature normal", msg)
+        prev_hot = curr_hot
 
         # New device detection
         try:

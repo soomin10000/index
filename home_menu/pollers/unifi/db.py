@@ -248,6 +248,17 @@ def log_device_health(conn, nodes, ts=None):
             )
 
 
+def last_hot_devices(conn, threshold, within_seconds):
+    """macs whose most recent logged temperature (within the window) was at or
+    above threshold, so a poller restart doesn't re-send an alert already sent."""
+    cutoff = int(time.time()) - within_seconds
+    rows = conn.execute(
+        "SELECT mac, temp FROM device_health_log WHERE ts >= ? AND temp IS NOT NULL "
+        "AND ts = (SELECT MAX(ts) FROM device_health_log d2 WHERE d2.mac = device_health_log.mac)",
+        (cutoff,)).fetchall()
+    return {m for m, t in rows if t >= threshold}
+
+
 def prune_device_health_log(conn, keep_days=90):
     cutoff = int(time.time()) - keep_days * 86400
     with conn:
