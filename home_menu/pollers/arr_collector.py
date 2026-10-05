@@ -52,6 +52,28 @@ def _parse_history_date(raw):
         return None
 
 
+def _display_name(rec):
+    """Human title from an embedded history record, or None (caller falls back to the filename)."""
+    try:
+        m = rec.get("movie")
+        if m and m.get("title"):
+            return f"{m['title']} ({m['year']})" if m.get("year") else m["title"]
+        sr, ep = rec.get("series"), rec.get("episode")
+        if sr and sr.get("title"):
+            if ep and ep.get("seasonNumber") is not None:
+                return f"{sr['title']} S{ep['seasonNumber']:02d}E{ep.get('episodeNumber', 0):02d}"
+            return sr["title"]
+        ar, al = rec.get("artist"), rec.get("album")
+        if ar and ar.get("artistName"):
+            return f"{ar['artistName']} — {al['title']}" if al and al.get("title") else ar["artistName"]
+        au, bk = rec.get("author"), rec.get("book")
+        if bk and bk.get("title"):
+            return f"{au['authorName']} — {bk['title']}" if au and au.get("authorName") else bk["title"]
+    except (KeyError, TypeError, ValueError):
+        pass
+    return None
+
+
 def _check_arr(name, cfg, key):
     """Returns (status_dict, latest_import_or_None). Raises on unreachable/auth failure."""
     base = f"http://{NOOB_HOST}:{cfg['port']}/api/{cfg['api']}"
@@ -62,7 +84,11 @@ def _check_arr(name, cfg, key):
 
     latest = None
     if cfg["history"]:
-        hist_url = f"{base}/history?pageSize=25&sortKey=date&sortDirection=descending"
+        # include* make each Servarr app embed the media object so we can show
+        # "Dune (2021)" rather than the release filename; unknown params are ignored.
+        hist_url = (f"{base}/history?pageSize=25&sortKey=date&sortDirection=descending"
+                    "&includeMovie=true&includeSeries=true&includeEpisode=true"
+                    "&includeArtist=true&includeAlbum=true&includeAuthor=true&includeBook=true")
         req2 = urllib.request.Request(hist_url, headers={"X-Api-Key": key})
         with urllib.request.urlopen(req2, timeout=TIMEOUT) as r2:
             hist = json.loads(r2.read())
@@ -74,7 +100,7 @@ def _check_arr(name, cfg, key):
             if "imported" in (rec.get("eventType") or "").lower():
                 when = _parse_history_date(rec.get("date"))
                 latest = {
-                    "title": rec.get("sourceTitle") or rec.get("title") or "Unknown",
+                    "title": _display_name(rec) or rec.get("sourceTitle") or rec.get("title") or "Unknown",
                     "source": name,
                     "at": rec.get("date"),
                     "_when": when,
