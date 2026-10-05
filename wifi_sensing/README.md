@@ -2,7 +2,7 @@
 
 Goal: test Wi-Fi sensing (presence/motion, maybe breathing) from the video
 https://www.youtube.com/watch?v=oBDX_dPvq4A (content not read — YouTube fetch returned only the footer).
-Status: PLAN ONLY (2 Oct 2026). Nothing bought except the dongle, nothing built.
+Status: HARDWARE IN (4 Oct 2026). Dongles installed on pi4 and weeny; OS images chosen; nothing built yet. See 'Progress 4 Oct'.
 
 ## How it works
 CSI (Channel State Information) is per-subcarrier amplitude/phase measured on every received frame.
@@ -64,3 +64,48 @@ stream of frames (~100 pkt/s) from a transmitter on a fixed channel.
 
 ## Not committed
 Directory is untracked in the parent index repo. Never `git add -A` there; stage explicitly only if Simon asks.
+
+## Progress 4 Oct 2026
+- **pi4 dongle**: RTL8188ETV (0bda:0179 = RTL8188EU rev D, 1T1R) seen as wlan1, in-kernel `rtl8xxxu` + firmware loaded. Not associated yet. Re-check driver on the 5.10 image.
+- **weeny**: was unreachable (192.168.1.247:2222 and .5 no ping) after dongle fitted; cause unknown (power-cycle / brownout / comitup?). Dongle on weeny is probably unnecessary for a transmitter.
+- **CORRECTION**: Pi Zero W (BCM43430a1) is NOT supported by nexmon_csi (only bcm43455c0 Pi 3B+/4B/5, plus Nexus 5/6P, RT-AC86U). weeny can only be a plain transmitter, never a CSI receiver.
+- **OS choices**: pi4 = Raspberry Pi OS Lite 32-bit **Bullseye 2022-01-28 (kernel 5.10.92)**, on spare SD, then `apt-mark hold raspberrypi-kernel raspberrypi-kernel-headers` before any upgrade. Anything from Feb 2023 on is 5.15/6.1. weeny = Bookworm Lite 32-bit 2026-09-15 on its own spare SD.
+- Pi4 image URL: https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2022-01-28/2022-01-28-raspios-bullseye-armhf-lite.zip (existence not verified; check `.zip.sha256` alongside).
+- weeny image downloaded + sha256 verified on steve: ~/Downloads/2026-09-15-raspios-bookworm-armhf-lite.img.xz
+- Headless setup for the Jan 2022 image (predates userconf.txt): empty `ssh` file + `wpa_supplicant.conf` (country=GB) in boot partition; default pi/raspberry, run `passwd` at once; keep user `pi`. Simon is flashing the pi4 card (4 Oct).
+- Next: boot pi4, ssh, reserve its IP in UniFi, hold kernel, build nexmon + nexmon_csi, pick a 2.4 GHz channel (1/6/11) matching weeny's AP for the smoke test.
+
+## Progress 4 Oct (later)
+- pi4 now on Pi OS Lite Bullseye 2022-01-28 (5.10.92-v7l+), kernel/headers/bootloader held. Headers installed BEFORE `apt update` (hold blocks uninstalled pkgs). Never `apt upgrade`.
+- Dongle = `r8188eu` staging driver on 5.10 (NOT rtl8xxxu), wlan1 MAC 04:ba:36:3b:b6:28, `192.168.1.83` reserved (name pi4-csi). Needs `wpa_supplicant -D wext`; persisted via /etc/systemd/system/wlan1-up.service (untested across reboot). wlan0 = .240.
+- Nexmon base built in /home/pi/nexmon (libisl.so.10 + libmpfr.so.4 built from buildtools). nexmon_csi cloned into patches/bcm43455c0/7_45_189/. Stock fw backup: /home/pi/brcmfmac43455-sdio.bin.orig-7.45.241 (verify exists). Running fw was 7.45.241.
+- `couldbe` is on 2.4 GHz **channel 6**: CSI smoke test = `makecsiparams -c 6/20`, weeny joins couldbe as transmitter.
+- NEXT: `make install-firmware` (takes wlan0 off the LAN; SSH only via wlan1/.83), then makecsiparams/nexutil, tcpdump dst port 5500.
+
+## MILESTONE 4 Oct 2026: CSI capture WORKS on pi4
+- Needed fixes: python2 + `sed` shebang on nexmon/buildtools/b43-v3/debug/b43-beautifier; delete stale gen/ucode.asm after a failed first run (else patch hunks fail); BACKUP the real firmware via `cp -L` (brcm/ .bin is a symlink to cypress/cyfmac43455-sdio.bin and nexmon_csi overwrites through it). Stock fw backups on pi4: /home/pi/cyfmac43455-sdio.bin.orig (sha 8868b542...).
+- `make install-firmware` only `insmod`s the patched brcmfmac.ko from the build dir. `modprobe -r brcmfmac` reverts to the stock driver (and the fw file reverted once, unexplained). To persist: back up stock module, copy brcmfmac_5.10.y-nexmon/brcmfmac.ko over /lib/modules/5.10.92-v7l+/kernel/.../brcmfmac.ko, `depmod -a`. NOT DONE yet; reboot loses it.
+- Config used: `makecsiparams -c 6/20 -C 1 -N 1`; `nexutil -Iwlan0 -s500 -b -l34 -v<params>`; mon0 added; `tcpdump -i wlan0 dst port 5500` shows 274-byte UDP frames (18 hdr + 64x4). Never `pkill wpa_supplicant` (kills wlan1 SSH path); wlan0 had no supplicant.
+- Ambient only ~30 pkt/s bursty. NEXT: weeny as steady transmitter on ch6, filter by its MAC (-m), capture pcap, analyse on steve.
+
+## 4 Oct: weeny transmitter + first decode
+- weeny = Pi OS Lite (Imager customised, hostname weeny-tx), 192.168.1.247, MAC b8:27:eb:b0:e3:1c, SSH port 22 (not the old honeypot 2222), joined couldbe on ch6 (freq 2437, BSSID 90:41:b2:14:b4:18, -54 dBm). Sender: `sudo ping -i 0.01 192.168.1.1 > /dev/null &` (kill duplicates).
+- pi4 filter: `makecsiparams -c 6/20 -C 1 -N 1 -m b8:27:eb:b0:e3:1c`; 200 frames all from weeny at ~167 pkt/s (2 pings running). Frames 316 B in pcap (42 hdr + 274).
+- Decode on steve: venv in scratchpad with `csiread` (Nexmon(f, chip='43455c0', bw=20)); 64 subcarriers, null at idx 31, DC/pilot band ~28-35 dominates heatmap -> exclude. Still-room baseline: mean-amp wobble ~4%.
+- NEXT: 60 s movement test (still 20 / walk across link 20 / still 20) -> csi-move.pcap -> windowed variance. Persist patched brcmfmac.ko only after signal proven.
+
+## RESULT 4 Oct 2026: presence/motion detection WORKS
+- 90 s three-phase test (empty 30 / walk across link 30 / empty 30), ch6 20 MHz, weeny->pi4 at ~178 frames/s. Score = per-subcarrier MAD of gain-normalised amplitude over 1 s windows, DC/guard bins (27-36, <6, >58) dropped, AGC outlier frames dropped.
+- Empty-room floor 0.009-0.010 (very flat, both empty stretches identical). Walking/leaving bursts 0.03-0.07, peaks ~0.11 => ~3-10x. Activity began ~8 s after the nominal 30 s mark (human timing lag), so fixed-phase stats understate it.
+- Not shown: breathing/still presence (standing near the line was ambiguous), other geometry/people, drift over hours.
+- Scripts: scratchpad csi_move2.py (session scratch, not saved in repo) - recreate from this description if needed.
+- NEXT options: (1) persist patched brcmfmac.ko + boot-time nexutil/mon0 service; (2) live score script on steve; (3) optional /wifisense card.
+
+## PAUSED 4 Oct 2026 (evening): pi4 UNREACHABLE after persistence reboot
+- Stage A OK: reboot with only wlan1-up.service -> .83 came back by itself; Nexmon CSI firmware (d6633fdd...) survives reboot (file + loaded fw).
+- Stage B done before the failing reboot: (1) backups in /home/pi/nexmon-csi-keep/ (brcmfmac43455-sdio.bin.csi, brcmfmac.ko.stock); (2) patched brcmfmac.ko copied over /lib/modules/5.10.92-v7l+/.../brcmfmac.ko + depmod -a (vermagic matched); (3) /usr/local/sbin/csi-setup.sh + csi-extractor.service enabled (After=wlan1-up); (4) `denyinterfaces wlan0` appended to /etc/dhcpcd.conf.
+- After reboot: neither .83 nor .240 answers. Green LED flickers ~20 s then idles (kernel boots). Cause UNKNOWN.
+- Recovery edits already on the SD's FAT partition (volume "boot"): cmdline.txt now ends with ` modprobe.blacklist=brcmfmac systemd.mask=csi-extractor.service`; still no network. Original cmdline backup: /tmp/cmdline.txt.bak on Simon's Mac (original = `console=serial0,115200 console=tty1 root=PARTUUID=9375d4f3-02 rootfstype=ext4 fsck.repair=yes rootwait`).
+- Suspects: only `denyinterfaces wlan0` is still active under those edits (mechanism unclear); or something unrelated to our changes.
+- NEXT: Simon was going to write a one-shot /boot/diag.sh via cmdline `systemd.run=/boot/diag.sh systemd.run_success_action=reboot systemd.unit=kernel-command-line.target` (dumps syslog/lsmod/dhcpcd.conf to /boot/diag.txt, self-removes trigger), then read diag.txt on the Mac. Fallback: mount the ext4 root on a Linux box. Also ask whether UniFi shows MAC 04:ba:36:3b:b6:28.
+- When fixed: remove the blacklist/mask from cmdline.txt, then finish: live motion score on steve, weeny ping as a systemd service (dies on reboot).
