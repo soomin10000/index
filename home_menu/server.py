@@ -1307,6 +1307,30 @@ def _unifi_device_history(hostname):
         return {'history': [], 'events': [], 'error': str(e)}
 
 
+def _unifi_mesh(hours=24):
+    """Infrastructure tree from the poller's mesh.json plus recent history of
+    each wireless (mesh) uplink, for the index page's mesh graph."""
+    try:
+        snap = json.loads((UNIFI_DATA / 'mesh.json').read_text())
+    except Exception as e:
+        return {'nodes': [], 'history': {}, 'error': str(e)}
+    history = {}
+    if UNIFI_DB.exists():
+        try:
+            conn = sqlite3.connect(UNIFI_DB)
+            cutoff = int(time.time()) - hours * 3600
+            for ts, mac, sig, tx, rx in conn.execute(
+                    'SELECT ts, ap_mac, signal, tx_mbps, rx_mbps FROM ap_link_log '
+                    'WHERE ts>=? ORDER BY ts', (cutoff,)):
+                history.setdefault(mac, []).append({'ts': ts, 'signal': sig, 'tx': tx, 'rx': rx})
+            conn.close()
+        except Exception:
+            pass
+    snap['history'] = history
+    snap['_age_s'] = int(time.time()) - snap.get('ts', 0)
+    return snap
+
+
 def _unifi_radio_history(days=3):
     """Continuous per-radio utilization (for the timeline chart), hour-of-day
     averages (over a longer 14-day window — more data makes a better hourly
@@ -1828,6 +1852,7 @@ ROUTES_GET = {
     # JSON served straight from a file on disk (written by the pollers)
     '/api/unifi/graph':      _absfile(UNIFI_DATA / 'topology.json', 'application/json'),
     '/api/unifi/devices':    _absfile(DEVICES_JSON, 'application/json'),
+    '/api/unifi/mesh':       _jsonfn(_unifi_mesh),
     '/api/pihole':           _jsonfile(PIHOLE_JSON),
     '/api/atlas':            _jsonfile(DATA / 'atlas.json', max_age=2400),   # poller runs */15
     '/api/uplink':           _jsonfile(DATA / 'uplink.json', max_age=2400),  # poller runs */15

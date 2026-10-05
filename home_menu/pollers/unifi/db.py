@@ -91,6 +91,20 @@ CREATE TABLE IF NOT EXISTS port_flap_log (
     window_min INTEGER NOT NULL
 );
 
+-- One row per wireless-uplink (mesh) AP per poll. Wired APs carry no signal or
+-- rate, so they are only in data/unifi/mesh.json, not logged here.
+CREATE TABLE IF NOT EXISTS ap_link_log (
+    id          INTEGER PRIMARY KEY,
+    ts          INTEGER NOT NULL,
+    ap_mac      TEXT    NOT NULL,
+    ap_name     TEXT    NOT NULL,
+    parent_name TEXT,
+    channel     INTEGER,
+    signal      INTEGER,            -- dBm
+    tx_mbps     REAL,
+    rx_mbps     REAL
+);
+
 CREATE INDEX IF NOT EXISTS weak_client_log_ts  ON weak_client_log (ts);
 CREATE INDEX IF NOT EXISTS congestion_log_ts   ON congestion_log (ts);
 CREATE INDEX IF NOT EXISTS radio_util_log_ts   ON radio_util_log (ts);
@@ -99,6 +113,7 @@ CREATE INDEX IF NOT EXISTS events_log_ts       ON events_log (ts);
 CREATE INDEX IF NOT EXISTS port_counter_log_ts ON port_counter_log (ts);
 CREATE INDEX IF NOT EXISTS port_counter_log_port ON port_counter_log (sw_mac, port_idx);
 CREATE INDEX IF NOT EXISTS port_flap_log_ts    ON port_flap_log (ts);
+CREATE INDEX IF NOT EXISTS ap_link_log_ts      ON ap_link_log (ts);
 """
 
 
@@ -189,6 +204,26 @@ def prune_radio_util(conn, keep_days=90):
     cutoff = int(time.time()) - keep_days * 86400
     with conn:
         conn.execute("DELETE FROM radio_util_log WHERE ts < ?", (cutoff,))
+
+
+def log_ap_links(conn, links, ts=None):
+    """links: wireless-uplink entries from poller._mesh_snapshot()."""
+    if ts is None:
+        ts = int(time.time())
+    with conn:
+        for l in links:
+            conn.execute(
+                "INSERT INTO ap_link_log (ts, ap_mac, ap_name, parent_name, channel, signal, tx_mbps, rx_mbps) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (ts, l["mac"], l["name"], l.get("parent_name"), l.get("channel"),
+                 l.get("signal"), l.get("tx_mbps"), l.get("rx_mbps")),
+            )
+
+
+def prune_ap_link_log(conn, keep_days=90):
+    cutoff = int(time.time()) - keep_days * 86400
+    with conn:
+        conn.execute("DELETE FROM ap_link_log WHERE ts < ?", (cutoff,))
 
 
 def check_new_devices(conn, all_macs_info, ts=None):

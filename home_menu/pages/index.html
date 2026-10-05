@@ -156,7 +156,7 @@
 
     /* ── Bands ── */
     main {
-      max-width: 1120px; margin: 0 auto;
+      max-width: 1280px; margin: 0 auto;
       display: flex; flex-direction: column; gap: 1.6rem;
     }
     .band { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -196,6 +196,22 @@
     @media (min-width: 480px) { .band-grid.house #c-sdr { grid-column: span 2; } }
     @media (min-width: 1060px) {
       .band-grid.hosts { grid-template-columns: repeat(7, 1fr); }
+    }
+    /* Network band, wide desktop: a fixed 4-column dense grid so the mixed
+       card sizes pack into a deliberate layout instead of a ragged flow —
+       status strips side by side, UniFi (tall, mesh graph) spanning two rows
+       beside Pi-hole + Atlas/SmokePing, then the long tail in pairs. */
+    @media (min-width: 561px) and (max-width: 1059px) {
+      .band-grid.network { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row dense; }
+    }
+    @media (min-width: 1060px) {
+      .band-grid.network { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row dense; }
+      .band-grid.network #c-isitbroken, .band-grid.network #c-arr,
+      .band-grid.network #c-wireless, .band-grid.network #c-honeypot { grid-column: span 2; }
+      .band-grid.network .card { align-self: stretch; }
+      .band-grid.network #c-unifi { grid-row: span 2; }
+      .band-grid.network #c-isitbroken .subpanels { grid-template-columns: 1fr; }
+      .band-grid.network #c-arr .subpanels { grid-template-columns: repeat(2, 1fr); }
     }
     .band-grid.hosts { align-items: stretch; }
     .span-2 { grid-column: span 2; }
@@ -351,6 +367,27 @@
     #c-pihole .c-foot, #c-unifi .c-foot { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     /* Key/value readout — a quiet spec sheet, no boxes */
+    .mesh { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+    .mesh-h { font: 0.62rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 0.4rem; }
+    .mesh .tree { overflow-x: auto; }
+    .mesh .tree svg { display: block; width: 100%; min-width: 470px; height: auto; }
+    .mesh svg { display: block; width: 100%; height: auto; }
+    .mesh .mn rect { fill: var(--inset); stroke: var(--border-lit); }
+    .mesh .mn.off rect { stroke: var(--down); }
+    .mesh .mn.gw rect { stroke: var(--copper); }
+    .mesh .mn text { fill: var(--ink); font: 600 11px var(--font-plate); }
+    .mesh .mn .sub { fill: var(--ink-dim); font: 10px var(--font-mono); }
+    .mesh .ml { stroke: var(--ink-faint); stroke-width: 1.5; fill: none; }
+    .mesh .ml.wl { stroke: var(--copper); stroke-dasharray: 5 4; stroke-width: 2; }
+    .mesh .ml.weak { stroke: var(--warn); }
+    .mesh .sp { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.5rem; font: 0.66rem var(--font-mono); color: var(--ink-dim); }
+    .mesh .sp > span { flex: 0 0 auto; }
+    .mesh .sp { flex-wrap: wrap; }
+    .mesh .sp svg { order: 3; flex-basis: 100%; }
+    .mesh .sp svg { flex: 1 1 0; min-width: 40px; height: 34px; }
+    .mesh .sp .sig { fill: none; stroke: var(--copper); stroke-width: 1.5; }
+    .mesh .sp .rate { fill: none; stroke: var(--ok); stroke-width: 1.5; }
+    .mesh .sp b { color: var(--ink); font-weight: 600; }
     .kv {
       flex: 1; min-width: 0; display: grid;
       grid-template-columns: max-content minmax(0, 1fr);
@@ -791,6 +828,7 @@
           </div>
           <dl class="kv" id="u-kv"></dl>
         </div>
+        <div class="mesh" id="u-mesh" hidden></div>
         <div class="c-foot">unifi_poller · gateway speedtest · site-to-site vpn</div>
       </a>
 
@@ -1215,6 +1253,86 @@
     }
     const kv = document.getElementById('u-kv');
     if (kv) kv.innerHTML = kvList(rows);
+    meshGraph();
+  };
+
+
+  // Mesh graph: gateway → switches → APs from /api/unifi/mesh, with the
+  // wireless (mesh) uplinks dashed and a 24 h signal/rate sparkline for each.
+  const meshGraph = async () => {
+    const el = document.getElementById('u-mesh');
+    if (!el) return;
+    let d;
+    try { d = await get('/api/unifi/mesh'); } catch { el.hidden = true; return; }
+    const nodes = d.nodes || [];
+    if (d.error || !nodes.length) { el.hidden = true; return; }
+
+    const byMac = new Map(nodes.map(n => [n.mac, n]));
+    const kids = new Map();
+    let roots = [];
+    for (const n of nodes) {
+      if (n.parent_mac && byMac.has(n.parent_mac)) {
+        if (!kids.has(n.parent_mac)) kids.set(n.parent_mac, []);
+        kids.get(n.parent_mac).push(n);
+      } else roots.push(n);
+    }
+    // Leaf-row tree layout: each leaf takes the next row, parents centre on their kids.
+    const NW = 150, NH = 40, PX = 190, PY = 54;
+    let row = 0, maxDepth = 0;
+    const pos = new Map();
+    const place = (n, depth) => {
+      maxDepth = Math.max(maxDepth, depth);
+      const ks = kids.get(n.mac) || [];
+      let y;
+      if (!ks.length) y = row++;
+      else { const ys = ks.map(k => place(k, depth + 1)); y = (ys[0] + ys[ys.length - 1]) / 2; }
+      pos.set(n.mac, { x: depth * PX, y: y * PY });
+      return y;
+    };
+    roots.forEach(r => place(r, 0));
+    const W = maxDepth * PX + NW, H = Math.max(row, 1) * PY - (PY - NH);
+
+    let links = '', boxes = '';
+    for (const n of nodes) {
+      const c = pos.get(n.mac);
+      const p = n.parent_mac && pos.get(n.parent_mac);
+      if (p) {
+        const x1 = p.x + NW, y1 = p.y + NH / 2, x2 = c.x, y2 = c.y + NH / 2, mx = (x1 + x2) / 2;
+        const wl = n.link === 'wireless';
+        const weak = wl && n.signal != null && n.signal < -70;
+        links += `<path class="ml${wl ? ' wl' : ''}${weak ? ' weak' : ''}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
+      }
+      let sub = n.kind === 'ap' ? `${n.clients ?? 0} clients` : n.kind;
+      if (n.link === 'wireless' && n.signal != null) sub = `${n.signal} dBm · ${n.tx_mbps ?? '?'}/${n.rx_mbps ?? '?'}`;
+      else if (n.link === 'wire' && n.speed_mbps) sub += ` · ${n.speed_mbps >= 1000 ? n.speed_mbps / 1000 + 'G' : n.speed_mbps + 'M'}`;
+      boxes += `<g class="mn${n.online ? '' : ' off'}${n.kind === 'gateway' ? ' gw' : ''}" transform="translate(${c.x},${c.y})">` +
+        `<rect width="${NW}" height="${NH}" rx="3"/>` +
+        `<text x="8" y="16">${esc(n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name)}</text>` +
+        `<text class="sub" x="8" y="31">${esc(sub)}</text></g>`;
+    }
+    let html = `<div class="mesh-h">Mesh · wired solid, wireless dashed</div>` +
+      `<div class="tree"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Network tree: ${nodes.length} devices">${links}${boxes}</svg></div>`;
+
+    // 24 h history for each wireless uplink: signal (copper) and rx rate (green).
+    for (const n of nodes.filter(n => n.link === 'wireless')) {
+      const h = (d.history || {})[n.mac] || [];
+      if (h.length < 2) { html += `<div class="sp">${esc(n.name)} · collecting history…</div>`; continue; }
+      const t0 = h[0].ts, t1 = h[h.length - 1].ts || t0 + 1;
+      const line = (key, lo, hi) => h.filter(r => r[key] != null).map(r =>
+        `${(((r.ts - t0) / (t1 - t0 || 1)) * 200).toFixed(1)},${(34 - 2 - ((r[key] - lo) / ((hi - lo) || 1)) * 30).toFixed(1)}`).join(' ');
+      const sigs = h.map(r => r.signal).filter(v => v != null), rxs = h.map(r => r.rx).filter(v => v != null);
+      const sLo = Math.min(...sigs, -90), sHi = Math.max(...sigs, -40);
+      const rHi = Math.max(...rxs, 100);
+      const mins = Math.round((t1 - t0) / 60);
+      const span = mins >= 120 ? Math.round(mins / 60) + ' h' : mins + ' min';
+      html += `<div class="sp"><span>${esc(n.name)}<br>${span}</span>` +
+        `<svg viewBox="0 0 200 34" preserveAspectRatio="none" role="img" aria-label="Mesh signal and rate over ${span}">` +
+        `<polyline class="rate" vector-effect="non-scaling-stroke" points="${line('rx', 0, rHi)}"/>` +
+        `<polyline class="sig" vector-effect="non-scaling-stroke" points="${line('signal', sLo, sHi)}"/></svg>` +
+        `<span><b>${Math.min(...sigs)}…${Math.max(...sigs)}</b> dBm<br><b>${Math.min(...rxs)}…${Math.max(...rxs)}</b> Mbps</span></div>`;
+    }
+    el.innerHTML = html;
+    el.hidden = false;
   };
 
   const pihole = () => poll('pihole', '/api/pihole', d => {

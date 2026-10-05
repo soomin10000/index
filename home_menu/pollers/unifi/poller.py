@@ -26,7 +26,7 @@ import topology
 import dashboard
 from db import (open_db, log_poll, last_flagged_congestion,
                 check_new_devices, log_speedtest, log_event, get_known_devices,
-                log_radio_util, prune_radio_util,
+                log_radio_util, prune_radio_util, log_ap_links, prune_ap_link_log,
                 log_port_counters, port_flap_baseline, prune_port_counter_log,
                 last_flagged_ports, log_port_flaps)
 
@@ -45,6 +45,7 @@ except ImportError:
 
 LOG_FILE    = Path(__file__).resolve().parents[2] / "logs" / "unifi.log"
 DEVICES_OUT = Path(__file__).resolve().parents[2] / "data" / "unifi" / "devices.json"
+MESH_OUT    = Path(__file__).resolve().parents[2] / "data" / "unifi" / "mesh.json"
 
 log = logging.getLogger("unifi_poller")
 log.setLevel(logging.INFO)
@@ -288,6 +289,45 @@ def _radio_samples(devices):
     return samples
 
 
+def _mesh_snapshot(devices):
+    """Infrastructure tree (gateway / switches / APs) from each device's uplink,
+    for the index page's mesh graph. A wireless uplink carries the mesh link's
+    signal (dBm), channel and PHY rates (kbps on the wire -> Mbps here)."""
+    nodes = []
+    for dev in devices:
+        if dev.get("type") not in ("udm", "ugw", "usw", "uap"):
+            continue
+        up = dev.get("uplink") or {}
+        node = {
+            "mac":    dev.get("mac"),
+            "name":   dev.get("name", dev.get("mac", "unknown")),
+            "kind":   "ap" if dev.get("type") == "uap" else
+                      "switch" if dev.get("type") == "usw" else "gateway",
+            "online": dev.get("state") == 1,
+            "clients": dev.get("num_sta") if dev.get("type") == "uap" else None,
+            "parent_mac":  up.get("uplink_mac"),
+            "parent_name": up.get("uplink_device_name"),
+            "link":   up.get("type"),
+        }
+        if up.get("type") == "wireless":
+            node.update({
+                "channel": up.get("channel"),
+                "signal":  up.get("signal"),
+                "tx_mbps": round(up["tx_rate"] / 1000) if up.get("tx_rate") else None,
+                "rx_mbps": round(up["rx_rate"] / 1000) if up.get("rx_rate") else None,
+            })
+        elif up.get("type") == "wire":
+            node["speed_mbps"] = up.get("speed")
+        nodes.append(node)
+    return nodes
+
+
+def _write_mesh_json(nodes):
+    tmp = MESH_OUT.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"ts": int(time.time()), "nodes": nodes}))
+    tmp.replace(MESH_OUT)
+
+
 def _port_samples(devices):
     """Every up switch port's link_down_count/stp_state_change_count, every
     poll, unconditionally — feeds port_flap_baseline()'s rolling window."""
@@ -421,6 +461,13 @@ def run(interval, client):
         radio_samples = _radio_samples(devices)
         log_radio_util(db, radio_samples)
 
+        try:
+            mesh_nodes = _mesh_snapshot(devices)
+            _write_mesh_json(mesh_nodes)
+            log_ap_links(db, [n for n in mesh_nodes if n.get("link") == "wireless"])
+        except Exception as e:
+            log.warning("Mesh snapshot failed: %s", e)
+
         # Device join/leave — separate from check_new_devices() above, which
         # only fires once per MAC ever. This tracks online/offline transitions
         # for already-known devices, for correlating against congestion spikes.
@@ -467,6 +514,7 @@ def run(interval, client):
         if poll_count % prune_every == 0:
             prune_radio_util(db)
             prune_port_counter_log(db)
+            prune_ap_link_log(db)
         sync_speedtest(db, client)
 
         # First poll always renders (so a restart refreshes the PNGs promptly),
