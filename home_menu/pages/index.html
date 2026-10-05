@@ -1577,7 +1577,8 @@
     const lamp = alerts.length ? 'warn' : 'on';
     const parts = alerts.slice(0, 2).map(a => `${dot('dot-amber')}${esc(a.header)}`);
     if (!alerts.length) parts.push(`${dot('dot-on')}nothing obvious`);
-    if (d.ips) parts.push(`${d.ips.inbound_24h} inbound blocked · 24 h`);
+    if (d.fw) parts.push(`${d.fw.hits_24h.toLocaleString('en-GB')} inbound blocked · 24 h`);
+    else if (d.ips) parts.push(`${d.ips.inbound_24h} inbound blocked · 24 h`);
     setCard('netsec', {
       val: alerts.length || 'OK', unit: alerts.length ? (alerts.length === 1 ? ' lead' : ' leads') : '',
       sub: parts.join('<br>'), accent: alerts.length ? 'var(--warn)' : '#ef5350', lamp,

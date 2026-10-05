@@ -171,7 +171,7 @@
 
   <section>
     <h3 class="sec">The internet knocking</h3>
-    <p class="sub">Scanners and probes from outside. The gateway blocks all of these; a lot of it is normal background noise.</p>
+    <p class="sub">Scanners and probes from outside. The gateway's firewall drops all of these; a lot of it is normal background noise.</p>
     <div id="in"></div>
   </section>
 
@@ -216,15 +216,16 @@
       if (r.status === 401) { location.href = '/login'; return; }
       const d = await r.json();
       if (d.error && !d.ips && !d.dns) throw new Error(d.error);
-      const ips = d.ips, dns = d.dns, alerts = d.alerts || [];
+      const ips = d.ips, dns = d.dns, fw = d.fw, alerts = d.alerts || [];
 
       $('status-lamp').className = 'lamp ' + (alerts.length ? 'warn' : 'on');
       $('status-text').textContent = alerts.length ? `${alerts.length} TO CHECK` : 'ALL QUIET';
 
       const tiles = [];
-      if (ips) tiles.push([ips.inbound_24h, 'blocked from outside, last 24 h', 0], [ips.outbound_7d, 'of our devices flagged, last 7 days', ips.outbound_7d]);
+      if (fw) tiles.push([fw.hits_24h.toLocaleString('en-GB'), 'blocked from outside, last 24 h', 0]); else if (ips) tiles.push([ips.inbound_24h, 'blocked from outside, last 24 h', 0]);
+      if (ips) tiles.push([ips.outbound_7d, 'of our devices flagged, last 7 days', ips.outbound_7d]);
       if (dns) tiles.push([dns.doh.length, 'devices dodging Pi-hole', dns.doh.length], [dns.nxdomain.length + dns.new_domains.length, 'odd DNS behaviour', dns.nxdomain.length + dns.new_domains.length]);
-      const errs = [d.ips_error && 'Gateway feed error: ' + d.ips_error, d.dns_error && 'Pi-hole feed error: ' + d.dns_error].filter(Boolean);
+      const errs = [d.fw_error && 'Firewall feed error: ' + d.fw_error, d.ips_error && 'Gateway feed error: ' + d.ips_error, d.dns_error && 'Pi-hole feed error: ' + d.dns_error].filter(Boolean);
       $('verdict').className = 'verdict' + (alerts.length ? ' warn' : '');
       $('verdict').innerHTML = `<h2>${alerts.length ? esc(alerts.length + (alerts.length === 1 ? ' thing' : ' things') + ' to check') : 'All quiet'}</h2>
         <p>${alerts.length ? 'Something below is worth a look.' : 'No threats flagged on our devices and nothing odd in DNS.'}
@@ -249,10 +250,24 @@
       $('out').innerHTML = rows.join('') || empty('None. None of our devices has been flagged.');
       if (ips?.outbound_7d === 0 && !rows.length) {}
 
-      $('in').innerHTML = ips
-        ? rowHtml({ name: `${ips.inbound_24h} blocked today · ${ips.inbound_7d} this week`,
-            body: ips.inbound_top_30d.length ? `Most active scanners this month:<div class="chips">${ips.inbound_top_30d.map(([s, n]) => `<span class="chip mono">${esc(s)} ×${esc(n)}</span>`).join('')}</div>` : 'No scanners this month.' })
-        : empty('The gateway feed is unavailable.');
+      const num = n => Number(n).toLocaleString('en-GB');
+      const hrs = fw?.by_hour || [], hmax = Math.max(1, ...hrs);
+      const spark = hrs.length ? `<svg viewBox="0 0 ${hrs.length * 6} 24" width="100%" height="36" preserveAspectRatio="none" role="img" aria-label="Blocked connections per hour, last 24 hours">${hrs.map((v, i) => `<rect x="${i * 6 + 1}" y="${24 - Math.max(v ? 1 : 0, v / hmax * 24)}" width="4" height="${Math.max(v ? 1 : 0, v / hmax * 24)}" fill="currentColor" opacity="0.7"/>`).join('')}</svg>` : '';
+      const chips = (a, f) => `<div class="chips">${a.map(f).join('')}</div>`;
+      let inRows = '';
+      if (fw) {
+        inRows += rowHtml({ name: `${num(fw.hits_24h)} blocked today · ${num(fw.hits_7d)} this week`,
+          body: `From ${num(fw.sources_24h)} different addresses today (${num(fw.sources_7d)} this week). Last 24 hours, one bar per hour:<div style="color:var(--ink-faint);margin-top:0.4rem">${spark}</div>` });
+        if (fw.top_sources.length) inRows += rowHtml({ name: 'Most active this week',
+          body: chips(fw.top_sources, x => `<span class="chip mono">${esc(x.src)}${x.region ? ' · ' + esc(x.region) : ''} ×${esc(num(x.hits))}</span>`) });
+        if (fw.top_ports.length) inRows += rowHtml({ name: 'What they knocked on',
+          body: chips(fw.top_ports, x => `<span class="chip mono">${esc(x.proto)}/${esc(x.port)} ×${esc(num(x.hits))}</span>`) });
+        if (fw.top_regions.length) inRows += rowHtml({ name: 'Where from',
+          body: chips(fw.top_regions, x => `<span class="chip mono">${esc(x.region)} ×${esc(num(x.hits))}</span>`) });
+      }
+      if (ips?.inbound_top_30d?.length) inRows += rowHtml({ name: 'Signature hits (IPS)',
+        body: `Scanners the intrusion prevention recognised this month:${chips(ips.inbound_top_30d, ([s, n]) => `<span class="chip mono">${esc(s)} ×${esc(n)}</span>`)}` });
+      $('in').innerHTML = inRows || empty(d.fw_error ? 'The firewall feed is unavailable.' : (ips ? 'Nothing blocked.' : 'The gateway feed is unavailable.'));
 
       $('beacons').innerHTML = (dns?.beacons || []).map(b => rowHtml({
         name: `<span class="mono" style="font-size:0.9rem">${esc(b.domain)}</span>`, when: every(b.every_s),

@@ -6,6 +6,10 @@ Two independent lenses, because each one is blind where the other sees:
      system-log. Inbound hits (internet -> us) are background radiation; the
      interesting ones are OUTBOUND (one of our hosts talking to something the
      rulesets call bad), which is what an infected device looks like.
+  1b. UniFi traffic flows — the firewall's own drops. IPS only logs signature hits, so
+     the everyday port scans never reach it; the flow log records every blocked
+     incoming connection. Kept 30 d in data/netsec.db (the console only holds a short
+     window) and shown as "The internet knocking".
   2. Pi-hole's query log — behaviour, not signatures: DoH/DoT bypass attempts,
      NXDOMAIN storms and DGA-looking never-seen-before domains (malware hunting for
      its C2), and beaconing (a host hitting one name on a metronome).
@@ -52,6 +56,9 @@ QUERY_KEEP = 25 * 3600          # raw DNS rows kept (beacon analysis needs ~24 h
 WARMUP = 2 * DAY                # no "new domain" leads until the first-seen table is this old (weekly-only domains look new before then)
 IPS_LOOKBACK = 30 * DAY
 FIELD_MAX = 80
+FW_KEEP = 30 * DAY
+FW_PAGES = 15                   # per 1 h window: 1000 flows/page, ~5k flows/h on this network
+FW_WINDOWS = 24 * 7             # max windows per run (a week of backfill)
 
 # Outbound IPS hits to these are known and benign; they still show in the table, tagged,
 # but don't raise the lamp. Each was checked, not guessed:
@@ -158,6 +165,85 @@ def summarise_ips(ev, now):
     }
 
 
+# ── Firewall drops (UniFi traffic flows) ─────────────────────────────────────
+
+def ingest_fw(db, now):
+    """Pull blocked *incoming* flows since the last run into the fw table.
+
+    Walks the gap in 1 h windows, oldest first: a single wide query is capped at
+    FW_PAGES pages of 1000 and silently drops the rest (~5k flows/h here), so a long
+    gap (first run, or steve down) would leave holes. The checkpoint only advances over
+    windows fully read, so an interrupted run resumes where it stopped."""
+    since = meta(db, "fw_last_ts", now - 2 * 3600)
+    c = UnifiClient(UNIFI_URL, os.environ["UNIFI_API_KEY"], timeout=60)
+    url = f"{c.base}/proxy/network/v2/api/site/default/traffic-flows"
+    fresh = 0
+    start = since - 600                         # 10 min overlap; id is the primary key
+    for _ in range(FW_WINDOWS):
+        end = min(start + 3600, now)
+        if end <= start:
+            break
+        complete = True
+        for page in range(FW_PAGES):
+            r = c.s.post(url, json={"timestampFrom": int(start * 1000), "timestampTo": int(end * 1000),
+                                    "pageSize": 1000, "pageNumber": page}, timeout=60)
+            r.raise_for_status()
+            j = r.json()
+            for x in j.get("data", []):
+                if x.get("action") != "blocked" or x.get("direction") != "incoming":
+                    continue
+                ts = (x.get("flow_start_time") or x.get("time") or 0) / 1000
+                s_, d = x.get("source", {}), x.get("destination", {})
+                src = clean(s_.get("ip"), 45)
+                if not src or is_private(src):
+                    continue
+                db.execute("INSERT OR REPLACE INTO fw VALUES (?,?,?,?,?,?,?)",
+                           (clean(x.get("id"), 80), ts, src, clean(s_.get("region"), 4),
+                            clean(x.get("protocol"), 8), d.get("port") or 0, x.get("count") or 1))
+                fresh += 1
+            if not j.get("has_next"):
+                break
+        else:
+            complete = False
+            print(f"fw: page cap hit for window ending {int(end)}", file=sys.stderr)
+        if not complete:
+            break
+        set_meta(db, "fw_last_ts", end)
+        db.commit()
+        start = end
+    db.execute("DELETE FROM fw WHERE ts < ?", (now - FW_KEEP,))
+    db.commit()
+    return fresh
+
+
+def summarise_fw(db, now):
+    def q(sql, *a):
+        return db.execute(sql, a).fetchall()
+    one = lambda span: q("SELECT COUNT(*), COALESCE(SUM(hits),0), COUNT(DISTINCT src) "
+                         "FROM fw WHERE ts >= ?", now - span)[0]
+    d1, d7 = one(DAY), one(7 * DAY)
+    first = q("SELECT MIN(ts) FROM fw")[0][0]
+    return {
+        "flows_24h": d1[0], "hits_24h": d1[1], "sources_24h": d1[2],
+        "flows_7d": d7[0], "hits_7d": d7[1], "sources_7d": d7[2],
+        "since": int(first) if first else None,
+        "top_sources": [{"src": s, "region": r, "hits": h, "ports": p}
+                        for s, r, h, p in q("SELECT src, MAX(region), SUM(hits), COUNT(DISTINCT dport) "
+                                            "FROM fw WHERE ts >= ? GROUP BY src ORDER BY 3 DESC LIMIT 8",
+                                            now - 7 * DAY)],
+        "top_ports": [{"port": p, "proto": pr, "hits": h}
+                      for p, pr, h in q("SELECT dport, proto, SUM(hits) FROM fw WHERE ts >= ? AND dport > 0 "
+                                        "GROUP BY dport, proto ORDER BY 3 DESC LIMIT 8", now - 7 * DAY)],
+        "top_regions": [{"region": r, "hits": h}
+                        for r, h in q("SELECT region, SUM(hits) FROM fw WHERE ts >= ? AND region != '' "
+                                      "GROUP BY region ORDER BY 2 DESC LIMIT 6", now - 7 * DAY)],
+        "by_hour": [x[0] for x in q(
+            "WITH RECURSIVE h(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM h WHERE i<23) "
+            "SELECT COALESCE((SELECT SUM(hits) FROM fw WHERE ts >= ? - (i+1)*3600 AND ts < ? - i*3600),0) "
+            "FROM h ORDER BY i DESC", now, now)],
+    }
+
+
 # ── Pi-hole DNS ──────────────────────────────────────────────────────────────
 
 def open_db():
@@ -167,6 +253,9 @@ def open_db():
         CREATE INDEX IF NOT EXISTS q_ts ON q (ts);
         CREATE TABLE IF NOT EXISTS seen (domain TEXT PRIMARY KEY, first_ts REAL, first_client TEXT);
         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v REAL);
+        CREATE TABLE IF NOT EXISTS fw (id TEXT PRIMARY KEY, ts REAL, src TEXT, region TEXT,
+                                       proto TEXT, dport INTEGER, hits INTEGER);
+        CREATE INDEX IF NOT EXISTS fw_ts ON fw (ts);
     """)
     return db
 
@@ -389,6 +478,14 @@ def main():
         out["ips_error"] = clean(e, 160)
     try:
         db = open_db()
+        ingest_fw(db, now)
+        out["fw"] = summarise_fw(db, now)
+        db.close()
+    except Exception as e:
+        out["fw"] = None
+        out["fw_error"] = clean(e, 160)
+    try:
+        db = open_db()
         fresh = ingest_dns(db, now)
         dns = analyse_dns(db, now)
         db.close()
@@ -409,6 +506,8 @@ def main():
           f"doh={len(dns['doh'])} nx={len(dns['nxdomain'])} newdom={len(dns['new_domains'])} "
           f"beacon={len(dns['beacons'])}, alerts={len(out['alerts'])}"
           + (f" [ips_error {out['ips_error']}]" if out.get("ips_error") else "")
+          + (f" fw24h={out['fw']['hits_24h']}" if out.get("fw") else "")
+          + (f" [fw_error {out['fw_error']}]" if out.get("fw_error") else "")
           + (f" [dns_error {out['dns_error']}]" if out.get("dns_error") else ""))
 
 
