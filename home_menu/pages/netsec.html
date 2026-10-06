@@ -224,7 +224,7 @@
       const tiles = [];
       if (fw) tiles.push([fw.hits_24h.toLocaleString('en-GB'), 'blocked from outside, last 24 h', 0]); else if (ips) tiles.push([ips.inbound_24h, 'blocked from outside, last 24 h', 0]);
       if (ips) tiles.push([ips.outbound_7d, 'of our devices flagged, last 7 days', ips.outbound_7d]);
-      if (dns) tiles.push([dns.doh.length, 'devices dodging Pi-hole', dns.doh.length], [dns.nxdomain.length + dns.new_domains.length, 'odd DNS behaviour', dns.nxdomain.length + dns.new_domains.length]);
+      if (dns) tiles.push([dns.doh.length, 'devices dodging Pi-hole', dns.doh.length], [dns.nxdomain.length, 'odd DNS behaviour', dns.nxdomain.length]);
       const errs = [d.fw_error && 'Firewall feed error: ' + d.fw_error, d.ips_error && 'Gateway feed error: ' + d.ips_error, d.dns_error && 'Pi-hole feed error: ' + d.dns_error].filter(Boolean);
       $('verdict').className = 'verdict' + (alerts.length ? ' warn' : '');
       $('verdict').innerHTML = `<h2>${alerts.length ? esc(alerts.length + (alerts.length === 1 ? ' thing' : ' things') + ' to check') : 'All quiet'}</h2>

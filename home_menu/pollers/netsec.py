@@ -458,10 +458,6 @@ def build_alerts(ips, dns, names):
         alerts.append({"id": f"nx-{n['client']}", "ts": n["nxdomain"] // 50, "level": "warn",
                        "header": f"{n['client']} NXDOMAIN storm",
                        "text": f"{n['nxdomain']} failed lookups ({n['unique']} distinct names, {n['pct']}%) in 24 h."})
-    for x in dns["new_domains"][:3]:
-        alerts.append({"id": f"newdom-{x['domain']}", "ts": x["first"], "level": "warn",
-                       "header": f"new odd-looking domain from {x['client']}",
-                       "text": f"{x['domain']} (first seen, DGA-style score {x['score']})."})
     return alerts
 
 
