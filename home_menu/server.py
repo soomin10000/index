@@ -324,6 +324,8 @@ ICKLE_DB     = DATA / 'ickle_history.db'
 WEENY_JSON   = DATA / 'weeny.json'
 WEENY_DB     = DATA / 'weeny_history.db'
 PI4_JSON     = DATA / 'pi4.json'
+TAPO_JSON    = DATA / 'tapo.json'
+TAPO_SCRIPT  = BASE / 'pollers' / 'tapo_bulb.py'   # shebang = ~/venvs/tapo (TPAP-capable python-kasa)
 PI4_DB       = DATA / 'pi4_history.db'
 RTL433_JSON  = DATA / 'rtl433.json'
 ACARS_JSON   = DATA / 'acars.json'
@@ -1431,6 +1433,41 @@ def _unifi_events():
         return {'events': [], 'error': str(e)}
 
 
+def _tapo_control(body):
+    """Whitelist-validate a bulb command, then hand it to pollers/tapo_bulb.py, which
+    applies it and rewrites tapo.json. Args are built from validated ints/literals only
+    — nothing from the request reaches the subprocess verbatim."""
+    cmd = body.get('cmd')
+    if cmd in ('on', 'off'):
+        args = ['set', cmd]
+    elif cmd == 'hsv':
+        try:
+            hue, sat = int(body.get('hue')), int(body.get('sat'))
+        except (TypeError, ValueError):
+            return {'ok': False, 'error': 'hue and sat must be integers'}
+        if not (0 <= hue <= 360 and 0 <= sat <= 100):
+            return {'ok': False, 'error': 'hue must be 0-360, sat 0-100'}
+        args = ['set', 'hsv', str(hue), str(sat)]
+    elif cmd in ('brightness', 'ct'):
+        lo, hi = (1, 100) if cmd == 'brightness' else (2500, 6500)
+        try:
+            val = int(body.get('value'))
+        except (TypeError, ValueError):
+            return {'ok': False, 'error': 'value must be an integer'}
+        if not lo <= val <= hi:
+            return {'ok': False, 'error': f'{cmd} must be {lo}-{hi}'}
+        args = ['set', cmd, str(val)]
+    else:
+        return {'ok': False, 'error': 'unknown command'}
+    try:
+        r = subprocess.run([str(TAPO_SCRIPT), *args], capture_output=True, timeout=40)
+    except subprocess.TimeoutExpired:
+        return {'ok': False, 'error': 'bulb timed out'}
+    if r.returncode != 0:
+        return {'ok': False, 'error': 'bulb did not respond'}
+    return {'ok': True}
+
+
 @dataclass(frozen=True)
 class Route:
     """One dispatch-table entry. `handler(request)` writes the whole response; `json_ct`
@@ -1846,6 +1883,7 @@ ROUTES_GET = {
     '/honeypot':             _page('honeypot.html'),
     '/power':                _page('power.html'),
     '/netsec':               _page('netsec.html'),
+    '/light':                _page('light.html'),
 
     # Static assets
     '/vis-network.min.js':   _absfile(STATIC / 'vis-network.min.js', 'application/javascript'),
@@ -1882,6 +1920,7 @@ ROUTES_GET = {
     '/api/eufy/battery':     _jsonfile(EUFY_BATTERY_JSON, max_age=7 * 3600),
     '/api/netsec':           _jsonfile(DATA / 'netsec.json', max_age=1800),  # poller runs */10
     '/api/power':            _jsonfile(DATA / 'power.json', max_age=3 * 3600),  # poller runs hourly
+    '/api/tapo':             _jsonfile(TAPO_JSON, max_age=600),  # poller runs */2
 
     # JSON computed on demand
     '/api/unifi':            _jsonfn(_unifi_status),
@@ -1926,6 +1965,8 @@ ROUTES_POST = {
     '/api/sdr/switch':        Route(Handler._res_sdr_switch, json_ct=True),
     '/api/honeypot/run-test': Route(Handler._res_honeypot_run_test, json_ct=True),
     '/api/capture':           Route(Handler._res_capture, json_ct=True),
+    '/api/tapo/control':      Route(lambda h: h._json(_tapo_control(h._body_json())),
+                                    json_ct=True),
     '/api/alerts/ack':        Route(Handler._res_alert_ack, json_ct=True),
     '/api/alerts/unack':      Route(Handler._res_alert_unack, json_ct=True),
 }

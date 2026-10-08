@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>light</title>
+<script src="/hostcard.js"></script>
+<link rel="stylesheet" href="/hostcard.css">
+<style>
+  .panel { background: var(--panel); border: 1px solid var(--bezel); border-radius: 6px; padding: 1.6rem 1.8rem; }
+  .power-row { display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap; }
+  .bulb-name { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.5px; line-height: 1; }
+  .bulb-sub { font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-dim); margin-top: 0.5rem; }
+  .power-btn {
+    margin-left: auto; min-width: 9rem; padding: 1rem 2rem; border-radius: 6px;
+    border: 1px solid var(--bezel-lit); background: var(--inset); color: var(--ink-dim);
+    font-size: 1.1rem; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+  }
+  .power-btn.on { border-color: #f0c46a; color: #f0c46a; background: color-mix(in srgb, #f0c46a 12%, var(--inset)); }
+  .power-btn:disabled { opacity: 0.5; cursor: progress; }
+  .ctl { margin-top: 1.8rem; }
+  .ctl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.7rem; }
+  .ctl-val { font-family: var(--font-mono); font-size: 1.1rem; color: var(--ink); }
+  input[type=range] { width: 100%; height: 2.4rem; background: transparent; cursor: pointer; accent-color: #f0c46a; }
+  input[type=range]#ct { appearance: none; -webkit-appearance: none; height: 10px; border-radius: 5px; margin: 1rem 0;
+    background: linear-gradient(90deg, #ffb14a, #fff3dc 50%, #cfe3ff); }
+  input[type=range]#ct::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--chassis); border: 3px solid var(--ink); }
+  input[type=range]#ct::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%;
+    background: var(--chassis); border: 3px solid var(--ink); }
+  footer.updated { max-width: 1120px; margin: 0 auto; padding: 0 1.6rem 2rem;
+    font-family: var(--font-mono); font-size: 0.62rem; color: var(--ink-faint); text-align: right; }
+  input[type=range]#hue { appearance: none; -webkit-appearance: none; height: 10px; border-radius: 5px; margin: 1rem 0;
+    background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  input[type=range]#hue::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--chassis); border: 3px solid var(--ink); }
+  input[type=range]#hue::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%;
+    background: var(--chassis); border: 3px solid var(--ink); }
+  .swatches { display: flex; gap: 0.7rem; flex-wrap: wrap; margin-top: 0.4rem; }
+  .swatch { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 2px solid var(--bezel-lit); cursor: pointer; }
+  .swatch:disabled { opacity: 0.5; cursor: progress; }
+  .mode-tag { font-family: var(--font-mono); font-size: 0.64rem; color: var(--ink-faint); margin-left: 0.6rem; letter-spacing: 0.08em; }
+  .err { font-family: var(--font-mono); font-size: 0.7rem; color: var(--down); margin-top: 1.2rem; min-height: 1em; }
+</style>
+<script src="/auth.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home-link" href="/">← HOME</a>
+  <div class="plate-name">LIGHT</div>
+  <div class="status-led"><span class="lamp" id="status-lamp"></span><span id="status-text">READING…</span></div>
+</header>
+
+<main class="frame">
+  <section class="panel">
+    <div class="power-row">
+      <div>
+        <div class="bulb-name" id="name">—</div>
+        <div class="bulb-sub" id="sub">—</div>
+      </div>
+      <button class="power-btn" id="power" disabled>—</button>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-head"><div class="eyebrow" style="margin:0">BRIGHTNESS</div><div class="ctl-val" id="br-val">—</div></div>
+      <input type="range" id="br" min="1" max="100" step="1" disabled>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-head"><div class="eyebrow" style="margin:0">WARM ↔ COOL</div><div class="ctl-val" id="ct-val">—</div></div>
+      <input type="range" id="ct" min="2500" max="6500" step="100" disabled>
+    </div>
+
+    <div class="ctl">
+      <div class="ctl-head"><div class="eyebrow" style="margin:0">COLOUR<span class="mode-tag" id="mode"></span></div><div class="ctl-val" id="hue-val">—</div></div>
+      <input type="range" id="hue" min="0" max="360" step="1" disabled>
+      <div class="ctl-head" style="margin-top:0.6rem"><div class="eyebrow" style="margin:0">SATURATION</div><div class="ctl-val" id="sat-val">—</div></div>
+      <input type="range" id="sat" min="0" max="100" step="1" disabled>
+      <div class="swatches" id="swatches"></div>
+    </div>
+
+    <div class="err" id="err"></div>
+  </section>
+</main>
+
+<footer class="updated" id="updated"></footer>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let busy = false, state = null;
+
+  function render(d) {
+    state = d;
+    const stale = d._stale || d.error || d.ts == null;
+    $('status-lamp').className = 'lamp ' + (stale ? 'warn' : d.on ? 'on' : '');
+    $('status-text').textContent = d.ts == null ? 'NO DATA' : stale ? 'OFFLINE · LAST SEEN' : d.on ? 'ON' : 'OFF';
+    $('name').textContent = d.name || 'Tapo bulb';
+    $('sub').textContent = [d.model, d.host, d.rssi != null ? `${d.rssi} dBm` : null, d.firmware ? `fw ${d.firmware.split(' ')[0]}` : null]
+      .filter(Boolean).join(' · ');
+    const p = $('power');
+    p.textContent = d.on ? 'On' : 'Off';
+    p.classList.toggle('on', !!d.on);
+    p.disabled = busy;
+    if (d.ct_range) { $('ct').min = d.ct_range[0]; $('ct').max = d.ct_range[1]; }
+    for (const id of ['br', 'ct', 'hue', 'sat']) $(id).disabled = busy || d.ts == null;
+    document.querySelectorAll('.swatch').forEach(b => b.disabled = busy || d.ts == null);
+    if (!busy) {
+      $('br').value = d.brightness ?? 1; $('ct').value = d.color_temp || 2700;
+      $('hue').value = d.hue ?? 0; $('sat').value = d.saturation ?? 0;
+    }
+    $('br-val').textContent = d.brightness != null ? d.brightness + '%' : '—';
+    // color_temp reads 0 while the bulb is in colour mode
+    const colour = d.color_temp === 0;
+    $('ct-val').textContent = colour ? 'colour mode' : d.color_temp != null ? d.color_temp + ' K' : '—';
+    $('mode').textContent = d.hue == null ? '' : colour ? ' · ACTIVE' : '';
+    $('hue-val').textContent = d.hue != null ? d.hue + '°' : '—';
+    $('sat-val').textContent = d.saturation != null ? d.saturation + '%' : '—';
+    if (d.ts) $('updated').textContent = 'bulb read ' + new Date(d.ts * 1000).toLocaleTimeString('en-GB');
+  }
+
+  async function load() {
+    try { render(await (await fetch('/api/tapo')).json()); } catch {}
+  }
+
+  async function send(cmd, value, extra) {
+    busy = true; $('err').textContent = '';
+    for (const id of ['power', 'br', 'ct']) $(id).disabled = true;
+    try {
+      const r = await fetch('/api/tapo/control', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd, value, ...extra }),
+      });
+      const d = await r.json();
+      if (!d.ok) $('err').textContent = d.error || 'failed';
+    } catch { $('err').textContent = 'request failed'; }
+    busy = false;
+    await load();
+  }
+
+  $('power').onclick = () => send(state && state.on ? 'off' : 'on');
+  const sendColour = (h, sat) => send('hsv', null, { hue: h, sat });
+  [['Red', 0, 100], ['Orange', 25, 100], ['Yellow', 55, 100], ['Green', 120, 100],
+   ['Cyan', 180, 100], ['Blue', 240, 100], ['Purple', 280, 100], ['Pink', 320, 70]].forEach(([n, h, sat]) => {
+    const b = document.createElement('button');
+    b.className = 'swatch'; b.title = n; b.setAttribute('aria-label', n);
+    b.style.background = `hsl(${h} ${sat}% 50%)`;
+    b.onclick = () => sendColour(h, sat);
+    $('swatches').appendChild(b);
+  });
+  $('hue').oninput = () => { $('hue-val').textContent = $('hue').value + '°'; };
+  $('sat').oninput = () => { $('sat-val').textContent = $('sat').value + '%'; };
+  $('hue').onchange = $('sat').onchange = () => sendColour(+$('hue').value, +$('sat').value);
+  $('br').oninput = () => { $('br-val').textContent = $('br').value + '%'; };
+  $('ct').oninput = () => { $('ct-val').textContent = $('ct').value + ' K'; };
+  // change fires on release, so one command per drag rather than a flood at the bulb
+  $('br').onchange = () => send('brightness', +$('br').value);
+  $('ct').onchange = () => send('ct', +$('ct').value);
+
+  load(); setInterval(load, 30000);
+</script>
+</body>
+</html>

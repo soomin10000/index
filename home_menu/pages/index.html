@@ -183,7 +183,7 @@
        always has some width range that strands a card alone in an otherwise
        empty row — minmax alone only moves that dead zone around, it can't
        remove it. Fixed breakpoints at each band's own final column count
-       (Hosts: 7, its full card count; House: 4 with SDR as a double) mean
+       (Hosts: 7, its full card count; House: 4 columns, 8 single cards = two full rows) mean
        the widest, most-used layout never leaves a lone stranded card. */
     .band-grid.hosts, .band-grid.house { grid-template-columns: 1fr; }
     @media (min-width: 480px) {
@@ -193,7 +193,6 @@
       .band-grid.hosts { grid-template-columns: repeat(3, 1fr); }
       .band-grid.house { grid-template-columns: repeat(4, 1fr); }
     }
-    @media (min-width: 480px) { .band-grid.house #c-sdr { grid-column: span 2; } }
     @media (min-width: 1060px) {
       .band-grid.hosts { grid-template-columns: repeat(7, 1fr); }
     }
@@ -961,6 +960,14 @@
         <div class="c-foot">octopus smart meter · half-hourly</div>
       </a>
 
+      <a class="card is-loading" id="c-light" style="--a:#f0c46a" href="/light">
+        <div class="tape">Lighting</div>
+        <div class="c-head"><span class="lamp"></span><span class="c-icon">💡</span><span class="c-name">Light</span></div>
+        <div class="c-metric"><span class="c-val" id="lt-val">—</span><span class="c-unit" id="lt-unit"></span></div>
+        <div class="c-sub" id="lt-sub"></div>
+        <div class="c-foot">tapo l530 · local control</div>
+      </a>
+
       <a class="card is-loading" id="c-sdr" style="--a:#ab7bd6" href="/sdr">
         <div class="tape">SDR lab</div>
         <div class="c-head"><span class="lamp"></span><span class="c-icon">📡</span><span class="c-name">SDR mode</span></div>
@@ -1585,6 +1592,17 @@
     });
   });
 
+  // Tapo bulb (local TPAP via pollers/tapo_bulb.py): amber when the last reading is old
+  const light = () => poll('light', '/api/tapo', d => {
+    if (d.ts == null) { setCard('light', { val: '?', unit: '' }, true); return; }
+    const off = d._stale || d.error;
+    const lamp = off ? 'warn' : d.on ? 'on' : '';
+    const sub = off ? `${dot('dot-amber')}unreachable · last seen ${d.on ? 'on' : 'off'}`
+                    : `${dot(d.on ? 'dot-on' : 'dot-off')}${esc(d.name || 'bulb')}${d.on && d.color_temp ? ` · ${d.color_temp} K` : ''}`;
+    setCard('light', { val: d.on ? d.brightness : 'Off', unit: d.on ? '%' : '', sub,
+                       accent: off ? 'var(--warn)' : '#f0c46a', lamp });
+  });
+
   // Yesterday's electricity from the Octopus half-hourly feed (a day behind by design)
   const power = () => poll('power', '/api/power', d => {
     const full = (d.daily || []).filter(x => x.complete);
@@ -2033,7 +2051,7 @@
 
   function refresh() {
     harold(); train(); weather(); unifi(); pihole(); wireless();
-    steve(); wacky(); jeff(); bazza(); ickle(); weeny(); pi4(); atlas(); uplink(); plants(); power(); sdr(); smoke();
+    steve(); wacky(); jeff(); bazza(); ickle(); weeny(); pi4(); atlas(); uplink(); plants(); power(); light(); sdr(); smoke();
     v6health(); eufy(); arr(); isItBroken(); honeypot(); netsec(); hostTraces();
     // give the polls a beat to land, then pull acks + summarise (syncAlerts
     // repaints the tray and calls updateRollup / updateBandCounts itself)
