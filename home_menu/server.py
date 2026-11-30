@@ -337,7 +337,7 @@ DEVICES_JSON = UNIFI_DATA / 'devices.json'
 MOISTURE_DB  = Path.home() / 'projects' / 'moisture.db'  # written by moisture_endpoint.py (:8082)
 # Retired sensors whose old readings are still in the DB — hidden from the
 # dashboard, since "latest per plant" never expires a silent sensor on its own.
-MOISTURE_HIDDEN = ('monstera',)
+MOISTURE_HIDDEN = ('monstera', 'palm')   # palm retired 30 Nov 2026 (silent since ~26 Sep)
 
 KISMET_URL  = os.environ.get('KISMET_URL', 'http://localhost:2501')
 KISMET_USER = os.environ.get('KISMET_USER')

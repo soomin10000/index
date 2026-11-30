@@ -26,6 +26,15 @@ STALE_SEC=120                           # aircraft.json older than this => reads
 
 log() { printf '%s watchdog %s\n' "$(date -Is)" "$*" >> "$LOG"; }
 
+# 22:30-05:30 local: a healthy receiver legitimately hears 0-7 msg/min for 16+ min
+# (Nov 2026: all 25 auto-fires in the log were this soft signal, at 23:00-05:00,
+# each with samples_processed healthy -- false positives that usbreset a good
+# dongle and bounced readsb/piaware/MLAT). Hard signals still act at any hour.
+quiet_hours() {
+    local hm; hm=$((10#$(date +%H%M)))
+    [ "$hm" -ge 2230 ] || [ "$hm" -lt 530 ]
+}
+
 deaf=0; why=""; need=2                 # hard signals act on the 2nd consecutive check
 if ! systemctl is-active --quiet readsb; then
     deaf=1; why="readsb.service not active"
@@ -41,7 +50,7 @@ else
         deaf=1; why="samples_processed=${samples:-0}"
     elif [ "$age" -gt "$STALE_SEC" ]; then
         deaf=1; why="aircraft.json ${age}s stale"
-    elif [ "${msgs:-0}" -lt "$MIN_MSGS_PER_MIN" ] 2>/dev/null; then
+    elif [ "${msgs:-0}" -lt "$MIN_MSGS_PER_MIN" ] 2>/dev/null && ! quiet_hours; then
         deaf=1; why="messages=${msgs}/min (<${MIN_MSGS_PER_MIN})"; need=$SOFT_CHECKS
     fi
 fi
